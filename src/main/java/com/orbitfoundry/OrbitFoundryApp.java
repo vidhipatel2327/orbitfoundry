@@ -3,6 +3,9 @@ package com.orbitfoundry;
 import com.orbitfoundry.math.Vector2D;
 import com.orbitfoundry.model.CelestialBody;
 import com.orbitfoundry.simulation.SimulationEngine;
+import com.orbitfoundry.ui.BodyInspector;
+import com.orbitfoundry.ui.BodyListPanel;
+
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
@@ -28,7 +31,6 @@ public class OrbitFoundryApp extends Application {
     private static final double HEIGHT = 800;
 
     private static final double AU = 1.496e11;
-    private static final double PIXELS_PER_AU = 280.0;
 
     /*
      * Base physics step of one hour.
@@ -39,8 +41,11 @@ public class OrbitFoundryApp extends Application {
     private final SimulationEngine simulation = new SimulationEngine();
 
     private Canvas canvas;
-    private Label timeLabel;
-    private Label statusLabel;
+private Label timeLabel;
+private Label statusLabel;
+
+private BodyListPanel bodyListPanel;
+private BodyInspector bodyInspector;
 
     private Button speed1Button;
     private Button speed10Button;
@@ -61,10 +66,14 @@ public class OrbitFoundryApp extends Application {
 
         HBox controlBar = createControlBar();
 
-        BorderPane root = new BorderPane();
-        root.setCenter(simulationPane);
-        root.setBottom(controlBar);
-        root.setStyle("-fx-background-color: #050812;");
+bodyListPanel = new BodyListPanel();
+bodyInspector = new BodyInspector();
+
+BorderPane root = new BorderPane();
+root.setLeft(bodyListPanel);
+root.setCenter(simulationPane);
+root.setRight(bodyInspector);
+root.setBottom(controlBar);
 
         Scene scene = new Scene(root, WIDTH, HEIGHT);
 
@@ -75,7 +84,13 @@ public class OrbitFoundryApp extends Application {
 
         createSolarSystem();
 
-        stage.show();
+bodyListPanel.setBodies(simulation.getBodies());
+
+bodyListPanel.setOnBodySelected(body -> {
+    bodyInspector.setSelectedBody(body);
+});
+
+stage.show();
 
         canvas.widthProperty().bind(simulationPane.widthProperty());
         canvas.heightProperty().bind(simulationPane.heightProperty());
@@ -281,7 +296,8 @@ public class OrbitFoundryApp extends Application {
                 }
 
                 render();
-                updateTimeLabel();
+updateTimeLabel();
+bodyInspector.update();
             }
         };
 
@@ -322,19 +338,21 @@ public class OrbitFoundryApp extends Application {
             double height) {
 
         double centerX = width / 2.0;
-        double centerY = height / 2.0;
+double centerY = height / 2.0;
 
-        graphics.setStroke(Color.web("#1E293B"));
-        graphics.setLineWidth(1.0);
+double pixelsPerAU = getPixelsPerAU();
 
-        double diameter = PIXELS_PER_AU * 2.0;
+graphics.setStroke(Color.web("#1E293B"));
+graphics.setLineWidth(1.0);
 
-        graphics.strokeOval(
-                centerX - PIXELS_PER_AU,
-                centerY - PIXELS_PER_AU,
-                diameter,
-                diameter
-        );
+double diameter = pixelsPerAU * 2.0;
+
+graphics.strokeOval(
+        centerX - pixelsPerAU,
+        centerY - pixelsPerAU,
+        diameter,
+        diameter
+);
     }
 
     private void drawBody(
@@ -344,17 +362,19 @@ public class OrbitFoundryApp extends Application {
             double height) {
 
         double centerX = width / 2.0;
-        double centerY = height / 2.0;
+double centerY = height / 2.0;
 
-        double screenX =
-                centerX
-                + (body.getPosition().getX() / AU)
-                * PIXELS_PER_AU;
+double pixelsPerAU = getPixelsPerAU();
 
-        double screenY =
-                centerY
-                + (body.getPosition().getY() / AU)
-                * PIXELS_PER_AU;
+double screenX =
+        centerX
+        + (body.getPosition().getX() / AU)
+        * pixelsPerAU;
+
+double screenY =
+        centerY
+        + (body.getPosition().getY() / AU)
+        * pixelsPerAU;
 
         double visualRadius;
 
@@ -382,6 +402,24 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
+    /**
+ * Calculates a responsive simulation scale so that one astronomical
+ * unit remains visible even when the application window is resized.
+ */
+private double getPixelsPerAU() {
+
+    double availableWidth = canvas.getWidth();
+    double availableHeight = canvas.getHeight();
+
+    double smallestDimension =
+            Math.min(availableWidth, availableHeight);
+
+    /*
+     * One AU is represented by 38% of the smallest canvas dimension.
+     * This leaves space around the orbit for labels and future trails.
+     */
+    return smallestDimension * 0.38;
+}
     public static void main(String[] args) {
         launch(args);
     }
