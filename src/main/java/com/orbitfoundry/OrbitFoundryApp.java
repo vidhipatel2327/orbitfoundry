@@ -5,6 +5,7 @@ import com.orbitfoundry.model.CelestialBody;
 import com.orbitfoundry.simulation.SimulationEngine;
 import com.orbitfoundry.ui.BodyInspector;
 import com.orbitfoundry.ui.BodyListPanel;
+import com.orbitfoundry.visualization.Trajectory;
 
 
 import javafx.animation.AnimationTimer;
@@ -46,6 +47,9 @@ private Label statusLabel;
 
 private BodyListPanel bodyListPanel;
 private BodyInspector bodyInspector;
+
+private CelestialBody earth;
+private Trajectory earthTrajectory;
 
     private Button speed1Button;
     private Button speed10Button;
@@ -269,7 +273,7 @@ stage.show();
                 new Vector2D(0.0, 0.0)
         );
 
-        CelestialBody earth = new CelestialBody(
+        earth = new CelestialBody(
                 "Earth",
                 5.972e24,
                 6.371e6,
@@ -279,6 +283,8 @@ stage.show();
 
         simulation.addBody(sun);
         simulation.addBody(earth);
+        earthTrajectory = new Trajectory(5000);
+earthTrajectory.addPoint(earth.getPosition());
     }
 
     private void startSimulation() {
@@ -288,14 +294,26 @@ stage.show();
             @Override
             public void handle(long now) {
 
-                if (!paused) {
+               if (!paused) {
 
-                    for (int i = 0; i < speedMultiplier; i++) {
-                        simulation.step(BASE_TIME_STEP);
-                    }
-                }
+    for (int i = 0; i < speedMultiplier; i++) {
 
-                render();
+        simulation.step(BASE_TIME_STEP);
+
+        /*
+         * Record trajectory samples from the actual physics steps.
+         * At high simulation speeds we sample periodically so the
+         * trail remains smooth without storing every single step.
+         */
+        int sampleInterval = Math.max(1, speedMultiplier / 100);
+
+        if (i % sampleInterval == 0) {
+            earthTrajectory.addPoint(earth.getPosition());
+        }
+    }
+}
+
+render();
 updateTimeLabel();
 bodyInspector.update();
             }
@@ -322,14 +340,20 @@ bodyInspector.update();
         double width = canvas.getWidth();
         double height = canvas.getHeight();
 
-        graphics.setFill(Color.web("#050812"));
-        graphics.fillRect(0, 0, width, height);
+       graphics.setFill(Color.web("#050812"));
+graphics.fillRect(0, 0, width, height);
 
-        drawReferenceOrbit(graphics, width, height);
+drawReferenceOrbit(graphics, width, height);
+drawTrajectory(
+        graphics,
+        earthTrajectory,
+        width,
+        height
+);
 
-        for (CelestialBody body : simulation.getBodies()) {
-            drawBody(graphics, body, width, height);
-        }
+for (CelestialBody body : simulation.getBodies()) {
+    drawBody(graphics, body, width, height);
+}
     }
 
     private void drawReferenceOrbit(
@@ -401,6 +425,54 @@ double screenY =
                 screenY - visualRadius
         );
     }
+
+/**
+ * Draws a trajectory using physical simulation coordinates.
+ */
+private void drawTrajectory(
+        GraphicsContext graphics,
+        Trajectory trajectory,
+        double width,
+        double height) {
+
+    if (trajectory == null || trajectory.size() < 2) {
+        return;
+    }
+
+    double centerX = width / 2.0;
+    double centerY = height / 2.0;
+
+    double pixelsPerAU = getPixelsPerAU();
+
+    graphics.setStroke(Color.web("#0EA5E9"));
+    graphics.setLineWidth(1.0);
+
+    boolean firstPoint = true;
+
+    graphics.beginPath();
+
+    for (Vector2D position : trajectory.getPoints()) {
+
+        double screenX =
+                centerX
+                + (position.getX() / AU)
+                * pixelsPerAU;
+
+        double screenY =
+                centerY
+                + (position.getY() / AU)
+                * pixelsPerAU;
+
+        if (firstPoint) {
+            graphics.moveTo(screenX, screenY);
+            firstPoint = false;
+        } else {
+            graphics.lineTo(screenX, screenY);
+        }
+    }
+
+    graphics.stroke();
+}
 
     /**
  * Calculates a responsive simulation scale so that one astronomical
