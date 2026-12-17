@@ -6,18 +6,21 @@ import com.orbitfoundry.simulation.SimulationEngine;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
 /**
  * Main JavaFX application for OrbitFoundry.
- *
- * Displays a live Sun-Earth simulation powered by the
- * OrbitFoundry N-body physics engine.
  */
 public class OrbitFoundryApp extends Application {
 
@@ -25,47 +28,221 @@ public class OrbitFoundryApp extends Application {
     private static final double HEIGHT = 800;
 
     private static final double AU = 1.496e11;
-
-    /*
-     * The real Earth-Sun distance is far too large to display directly,
-     * so physical coordinates are converted to screen coordinates.
-     */
     private static final double PIXELS_PER_AU = 280.0;
 
     /*
-     * Advance the simulation by six hours for each rendered frame.
-     * This makes orbital motion visible without waiting a real year.
+     * Base physics step of one hour.
+     * Simulation speed determines how many of these steps occur per frame.
      */
-    private static final double SIMULATION_STEP = 21_600.0;
+    private static final double BASE_TIME_STEP = 3_600.0;
 
     private final SimulationEngine simulation = new SimulationEngine();
 
     private Canvas canvas;
+    private Label timeLabel;
+    private Label statusLabel;
+
+    private Button speed1Button;
+    private Button speed10Button;
+    private Button speed100Button;
+    private Button speed1000Button;
+
+    private boolean paused = false;
+    private int speedMultiplier = 10;
 
     @Override
     public void start(Stage stage) {
 
-        canvas = new Canvas(WIDTH, HEIGHT);
+        canvas = new Canvas();
 
-        StackPane root = new StackPane(canvas);
+        StackPane simulationPane = new StackPane(canvas);
+        simulationPane.setMinSize(0, 0);
+        simulationPane.setStyle("-fx-background-color: #050812;");
+
+        HBox controlBar = createControlBar();
+
+        BorderPane root = new BorderPane();
+        root.setCenter(simulationPane);
+        root.setBottom(controlBar);
         root.setStyle("-fx-background-color: #050812;");
 
         Scene scene = new Scene(root, WIDTH, HEIGHT);
 
         stage.setTitle("OrbitFoundry");
         stage.setScene(scene);
-        stage.setMinWidth(800);
-        stage.setMinHeight(600);
+        stage.setMinWidth(900);
+        stage.setMinHeight(650);
 
         createSolarSystem();
 
         stage.show();
 
+        canvas.widthProperty().bind(simulationPane.widthProperty());
+        canvas.heightProperty().bind(simulationPane.heightProperty());
+
         startSimulation();
     }
 
     /**
-     * Creates the initial Sun-Earth demonstration system.
+     * Creates the bottom simulation control bar.
+     */
+    private HBox createControlBar() {
+
+        Button playPauseButton = new Button("PAUSE");
+
+        speed1Button = new Button("1x");
+        speed10Button = new Button("10x");
+        speed100Button = new Button("100x");
+        speed1000Button = new Button("1000x");
+
+        timeLabel = new Label("DAY 0.0");
+        statusLabel = new Label("RUNNING • 10x");
+
+        playPauseButton.setOnAction(event -> {
+
+            paused = !paused;
+
+            if (paused) {
+                playPauseButton.setText("PLAY");
+                statusLabel.setText("PAUSED");
+            } else {
+                playPauseButton.setText("PAUSE");
+                updateStatusLabel();
+            }
+        });
+
+        speed1Button.setOnAction(event -> setSimulationSpeed(1));
+        speed10Button.setOnAction(event -> setSimulationSpeed(10));
+        speed100Button.setOnAction(event -> setSimulationSpeed(100));
+        speed1000Button.setOnAction(event -> setSimulationSpeed(1000));
+
+        styleControlButton(playPauseButton);
+        styleControlButton(speed1Button);
+        styleControlButton(speed10Button);
+        styleControlButton(speed100Button);
+        styleControlButton(speed1000Button);
+
+        updateSpeedButtonStyles();
+
+        timeLabel.setStyle(
+                "-fx-text-fill: #E2E8F0;" +
+                "-fx-font-size: 13px;" +
+                "-fx-font-weight: bold;"
+        );
+
+        statusLabel.setStyle(
+                "-fx-text-fill: #38BDF8;" +
+                "-fx-font-size: 12px;" +
+                "-fx-font-weight: bold;"
+        );
+
+        HBox controls = new HBox(
+                12,
+                playPauseButton,
+                new Label("SPEED"),
+                speed1Button,
+                speed10Button,
+                speed100Button,
+                speed1000Button,
+                statusLabel,
+                timeLabel
+        );
+
+        controls.setAlignment(Pos.CENTER_LEFT);
+        controls.setPadding(new Insets(14, 20, 14, 20));
+
+        controls.setStyle(
+                "-fx-background-color: #0B1120;" +
+                "-fx-border-color: #1E293B;" +
+                "-fx-border-width: 1 0 0 0;"
+        );
+
+        Label speedLabel = (Label) controls.getChildren().get(1);
+
+        speedLabel.setStyle(
+                "-fx-text-fill: #64748B;" +
+                "-fx-font-size: 11px;" +
+                "-fx-font-weight: bold;"
+        );
+
+        HBox.setMargin(statusLabel, new Insets(0, 0, 0, 20));
+        HBox.setMargin(timeLabel, new Insets(0, 0, 0, 20));
+
+        return controls;
+    }
+
+    private void styleControlButton(Button button) {
+
+        button.setStyle(
+                "-fx-background-color: #111827;" +
+                "-fx-text-fill: #CBD5E1;" +
+                "-fx-border-color: #334155;" +
+                "-fx-border-radius: 4;" +
+                "-fx-background-radius: 4;" +
+                "-fx-font-size: 11px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-cursor: hand;"
+        );
+    }
+
+    private void updateSpeedButtonStyles() {
+
+    styleControlButton(speed1Button);
+    styleControlButton(speed10Button);
+    styleControlButton(speed100Button);
+    styleControlButton(speed1000Button);
+
+    Button activeButton;
+
+    switch (speedMultiplier) {
+        case 1:
+            activeButton = speed1Button;
+            break;
+
+        case 100:
+            activeButton = speed100Button;
+            break;
+
+        case 1000:
+            activeButton = speed1000Button;
+            break;
+
+        case 10:
+        default:
+            activeButton = speed10Button;
+            break;
+    }
+
+    activeButton.setStyle(
+            "-fx-background-color: #0EA5E9;" +
+            "-fx-text-fill: #FFFFFF;" +
+            "-fx-border-color: #38BDF8;" +
+            "-fx-border-radius: 4;" +
+            "-fx-background-radius: 4;" +
+            "-fx-font-size: 11px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-cursor: hand;"
+    );
+}
+
+    private void setSimulationSpeed(int multiplier) {
+        speedMultiplier = multiplier;
+        
+        updateSpeedButtonStyles();
+
+        if (!paused) {
+        updateStatusLabel();
+        }
+    }
+
+    private void updateStatusLabel() {
+        statusLabel.setText(
+                "RUNNING • " + speedMultiplier + "x"
+        );
+    }
+
+    /**
+     * Creates the initial demonstration system.
      */
     private void createSolarSystem() {
 
@@ -89,9 +266,6 @@ public class OrbitFoundryApp extends Application {
         simulation.addBody(earth);
     }
 
-    /**
-     * Starts the JavaFX animation loop.
-     */
     private void startSimulation() {
 
         AnimationTimer timer = new AnimationTimer() {
@@ -99,21 +273,35 @@ public class OrbitFoundryApp extends Application {
             @Override
             public void handle(long now) {
 
-                simulation.step(SIMULATION_STEP);
+                if (!paused) {
+
+                    for (int i = 0; i < speedMultiplier; i++) {
+                        simulation.step(BASE_TIME_STEP);
+                    }
+                }
 
                 render();
+                updateTimeLabel();
             }
         };
 
         timer.start();
     }
 
-    /**
-     * Renders the current simulation state.
-     */
+    private void updateTimeLabel() {
+
+        double days =
+                simulation.getElapsedTime() / 86_400.0;
+
+        timeLabel.setText(
+                String.format("DAY %.1f", days)
+        );
+    }
+
     private void render() {
 
-        GraphicsContext graphics = canvas.getGraphicsContext2D();
+        GraphicsContext graphics =
+                canvas.getGraphicsContext2D();
 
         double width = canvas.getWidth();
         double height = canvas.getHeight();
@@ -126,13 +314,8 @@ public class OrbitFoundryApp extends Application {
         for (CelestialBody body : simulation.getBodies()) {
             drawBody(graphics, body, width, height);
         }
-
-        drawSimulationTime(graphics);
     }
 
-    /**
-     * Draws a subtle one-AU reference orbit.
-     */
     private void drawReferenceOrbit(
             GraphicsContext graphics,
             double width,
@@ -154,10 +337,6 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Converts a body's physical position into screen coordinates
-     * and draws it on the simulation canvas.
-     */
     private void drawBody(
             GraphicsContext graphics,
             CelestialBody body,
@@ -169,11 +348,13 @@ public class OrbitFoundryApp extends Application {
 
         double screenX =
                 centerX
-                + (body.getPosition().getX() / AU) * PIXELS_PER_AU;
+                + (body.getPosition().getX() / AU)
+                * PIXELS_PER_AU;
 
         double screenY =
                 centerY
-                + (body.getPosition().getY() / AU) * PIXELS_PER_AU;
+                + (body.getPosition().getY() / AU)
+                * PIXELS_PER_AU;
 
         double visualRadius;
 
@@ -181,7 +362,7 @@ public class OrbitFoundryApp extends Application {
             graphics.setFill(Color.web("#FDB813"));
             visualRadius = 14.0;
         } else {
-            graphics.setFill(Color.web("#4DA6FF"));
+            graphics.setFill(Color.web("#38BDF8"));
             visualRadius = 7.0;
         }
 
@@ -196,25 +377,8 @@ public class OrbitFoundryApp extends Application {
 
         graphics.fillText(
                 body.getName(),
-                screenX + visualRadius + 5,
+                screenX + visualRadius + 6,
                 screenY - visualRadius
-        );
-    }
-
-    /**
-     * Displays elapsed simulated time.
-     */
-    private void drawSimulationTime(GraphicsContext graphics) {
-
-        double days =
-                simulation.getElapsedTime() / 86_400.0;
-
-        graphics.setFill(Color.web("#94A3B8"));
-
-        graphics.fillText(
-                String.format("Simulation Time: %.1f days", days),
-                20,
-                30
         );
     }
 
