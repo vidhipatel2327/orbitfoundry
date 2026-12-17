@@ -1,0 +1,30 @@
+# Maven build output
+target/
+
+# Java compiled files
+*.class
+*.jar
+*.war
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.swp
+*~
