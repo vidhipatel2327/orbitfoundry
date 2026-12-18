@@ -5,6 +5,7 @@ import com.orbitfoundry.model.CelestialBody;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -14,7 +15,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Sidebar containing every celestial body in the current simulation.
+ * Scrollable sidebar containing every celestial body
+ * in the active simulation.
  */
 public class BodyListPanel extends VBox {
 
@@ -31,13 +33,14 @@ public class BodyListPanel extends VBox {
     public BodyListPanel() {
 
         setPrefWidth(210);
-        setMinWidth(190);
+        setMinWidth(175);
+        setMaxWidth(240);
 
         setPadding(
-                new Insets(20)
+                new Insets(18)
         );
 
-        setSpacing(14);
+        setSpacing(12);
 
         setStyle(
                 "-fx-background-color: #0B1120;" +
@@ -64,17 +67,40 @@ public class BodyListPanel extends VBox {
         );
 
         bodyContainer =
-                new VBox(7);
+                new VBox(5);
+
+        bodyContainer.setFillWidth(true);
+
+        ScrollPane scrollPane =
+                new ScrollPane(
+                        bodyContainer
+                );
+
+        scrollPane.setFitToWidth(true);
+
+        scrollPane.setHbarPolicy(
+                ScrollPane.ScrollBarPolicy.NEVER
+        );
+
+        scrollPane.setVbarPolicy(
+                ScrollPane.ScrollBarPolicy.AS_NEEDED
+        );
+
+        scrollPane.setStyle(
+                "-fx-background: #0B1120;" +
+                "-fx-background-color: #0B1120;" +
+                "-fx-border-color: transparent;"
+        );
 
         VBox.setVgrow(
-                bodyContainer,
+                scrollPane,
                 Priority.ALWAYS
         );
 
         getChildren().addAll(
                 heading,
                 subtitle,
-                bodyContainer
+                scrollPane
         );
     }
 
@@ -109,17 +135,13 @@ public class BodyListPanel extends VBox {
     public void setOnBodySelected(
             Consumer<CelestialBody> handler) {
 
-        selectionHandler =
-                handler;
+        selectionHandler = handler;
     }
 
     public CelestialBody getSelectedBody() {
         return selectedBody;
     }
 
-    /**
-     * Synchronizes external selection with the sidebar.
-     */
     public void selectBody(
             CelestialBody body) {
 
@@ -144,9 +166,6 @@ public class BodyListPanel extends VBox {
         );
     }
 
-    /**
-     * Clears any current sidebar selection.
-     */
     public void clearSelection() {
 
         if (selectedButton != null) {
@@ -162,12 +181,9 @@ public class BodyListPanel extends VBox {
     private Button createBodyButton(
             CelestialBody body) {
 
-        String symbol =
-                getBodySymbol(body);
-
         Button button =
                 new Button(
-                        symbol
+                        getBodySymbol(body)
                                 + "  "
                                 + body.getName()
                 );
@@ -185,10 +201,7 @@ public class BodyListPanel extends VBox {
             selectBody(body);
 
             if (selectionHandler != null) {
-
-                selectionHandler.accept(
-                        body
-                );
+                selectionHandler.accept(body);
             }
         });
 
@@ -208,10 +221,6 @@ public class BodyListPanel extends VBox {
             return "☀";
         }
 
-        if (name.contains("moon")) {
-            return "●";
-        }
-
         return "●";
     }
 
@@ -222,8 +231,8 @@ public class BodyListPanel extends VBox {
                 "-fx-background-color: transparent;" +
                 "-fx-text-fill: #CBD5E1;" +
                 "-fx-alignment: CENTER-LEFT;" +
-                "-fx-padding: 10 12;" +
-                "-fx-font-size: 12px;" +
+                "-fx-padding: 8 10;" +
+                "-fx-font-size: 11px;" +
                 "-fx-border-color: transparent;" +
                 "-fx-border-radius: 5;" +
                 "-fx-background-radius: 5;" +
@@ -238,8 +247,8 @@ public class BodyListPanel extends VBox {
                 "-fx-background-color: #172033;" +
                 "-fx-text-fill: #38BDF8;" +
                 "-fx-alignment: CENTER-LEFT;" +
-                "-fx-padding: 10 12;" +
-                "-fx-font-size: 12px;" +
+                "-fx-padding: 8 10;" +
+                "-fx-font-size: 11px;" +
                 "-fx-font-weight: bold;" +
                 "-fx-border-color: #334155;" +
                 "-fx-border-radius: 5;" +
