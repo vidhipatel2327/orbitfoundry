@@ -23,6 +23,9 @@ public class BodyListPanel extends VBox {
     private CelestialBody selectedBody;
     private Button selectedButton;
 
+    private final java.util.Map<CelestialBody, Button> bodyButtons =
+        new java.util.HashMap<>();
+
     public BodyListPanel() {
 
         setPrefWidth(210);
@@ -69,16 +72,18 @@ public class BodyListPanel extends VBox {
     public void setBodies(List<CelestialBody> bodies) {
 
         bodyContainer.getChildren().clear();
+bodyButtons.clear();
 
-        selectedBody = null;
-        selectedButton = null;
+selectedBody = null;
+selectedButton = null;
 
         for (CelestialBody body : bodies) {
 
-            Button button = createBodyButton(body);
+    Button button = createBodyButton(body);
 
-            bodyContainer.getChildren().add(button);
-        }
+    bodyButtons.put(body, button);
+    bodyContainer.getChildren().add(button);
+}
     }
 
     /**
@@ -93,6 +98,28 @@ public class BodyListPanel extends VBox {
     public CelestialBody getSelectedBody() {
         return selectedBody;
     }
+
+    /**
+ * Selects a body from outside the sidebar, such as when the
+ * user clicks a body directly on the simulation canvas.
+ */
+public void selectBody(CelestialBody body) {
+
+    Button button = bodyButtons.get(body);
+
+    if (button == null) {
+        return;
+    }
+
+    if (selectedButton != null) {
+        styleNormalButton(selectedButton);
+    }
+
+    selectedBody = body;
+    selectedButton = button;
+
+    styleSelectedButton(button);
+}
 
     private Button createBodyButton(CelestialBody body) {
 
