@@ -22,12 +22,9 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
-/**
- * Main JavaFX application for OrbitFoundry.
- *
- * Provides an interactive visualization of the OrbitFoundry
- * gravitational simulation.
- */
+import java.util.HashMap;
+import java.util.Map;
+
 public class OrbitFoundryApp extends Application {
 
     private static final double WIDTH = 1200.0;
@@ -36,8 +33,13 @@ public class OrbitFoundryApp extends Application {
     private static final double AU = 1.496e11;
     private static final double BASE_TIME_STEP = 3_600.0;
 
+    private static final double MOON_DISTANCE = 3.844e8;
+
     private final SimulationEngine simulation =
             new SimulationEngine();
+
+    private final Map<CelestialBody, Trajectory> trajectories =
+            new HashMap<>();
 
     private Canvas canvas;
 
@@ -52,11 +54,15 @@ public class OrbitFoundryApp extends Application {
     private Button speed10Button;
     private Button speed100Button;
     private Button speed1000Button;
+    private Button trailsButton;
+    private Button focusButton;
 
+    private CelestialBody sun;
     private CelestialBody earth;
-    private CelestialBody selectedBody;
+    private CelestialBody moon;
+    private CelestialBody jupiter;
 
-    private Trajectory earthTrajectory;
+    private CelestialBody selectedBody;
 
     /*
      * Camera state.
@@ -79,6 +85,8 @@ public class OrbitFoundryApp extends Application {
      * Simulation state.
      */
     private boolean paused = false;
+    private boolean trailsVisible = true;
+
     private int speedMultiplier = 10;
 
     @Override
@@ -95,12 +103,17 @@ public class OrbitFoundryApp extends Application {
                 "-fx-background-color: #050812;"
         );
 
-        HBox controlBar = createControlBar();
+        HBox controlBar =
+                createControlBar();
 
-        bodyListPanel = new BodyListPanel();
-        bodyInspector = new BodyInspector();
+        bodyListPanel =
+                new BodyListPanel();
 
-        BorderPane root = new BorderPane();
+        bodyInspector =
+                new BodyInspector();
+
+        BorderPane root =
+                new BorderPane();
 
         root.setLeft(bodyListPanel);
         root.setCenter(simulationPane);
@@ -112,7 +125,11 @@ public class OrbitFoundryApp extends Application {
         );
 
         Scene scene =
-                new Scene(root, WIDTH, HEIGHT);
+                new Scene(
+                        root,
+                        WIDTH,
+                        HEIGHT
+                );
 
         stage.setTitle("OrbitFoundry");
         stage.setScene(scene);
@@ -132,10 +149,6 @@ public class OrbitFoundryApp extends Application {
 
         stage.show();
 
-        /*
-         * Keep the canvas synchronized with the available
-         * center-pane dimensions.
-         */
         canvas.widthProperty().bind(
                 simulationPane.widthProperty()
         );
@@ -149,14 +162,8 @@ public class OrbitFoundryApp extends Application {
         startSimulation();
     }
 
-    /**
-     * Configures direct body selection and camera navigation.
-     */
     private void configureCanvasInteraction() {
 
-        /*
-         * Select bodies directly from the simulation canvas.
-         */
         canvas.setOnMouseClicked(event -> {
 
             if (suppressNextClick) {
@@ -164,44 +171,41 @@ public class OrbitFoundryApp extends Application {
                 return;
             }
 
-            CelestialBody clickedBody =
+            CelestialBody clicked =
                     findBodyAtScreenPosition(
                             event.getX(),
                             event.getY()
                     );
 
-            if (clickedBody != null) {
-                selectBody(clickedBody);
+            if (clicked != null) {
+                selectBody(clicked);
             }
         });
 
-        /*
-         * Trackpad / mouse-wheel zoom.
-         */
         canvas.setOnScroll(event -> {
 
             double delta = event.getDeltaY();
 
-            /*
-             * Some input devices report horizontal scrolling
-             * instead of vertical scrolling.
-             */
             if (delta == 0.0) {
                 delta = event.getDeltaX();
             }
 
             if (delta > 0.0) {
-                changeZoom(cameraZoom * 1.10);
+
+                changeZoom(
+                        cameraZoom * 1.10
+                );
+
             } else if (delta < 0.0) {
-                changeZoom(cameraZoom / 1.10);
+
+                changeZoom(
+                        cameraZoom / 1.10
+                );
             }
 
             event.consume();
         });
 
-        /*
-         * Begin camera panning.
-         */
         canvas.setOnMousePressed(event -> {
 
             dragStartX = event.getX();
@@ -213,19 +217,16 @@ public class OrbitFoundryApp extends Application {
             cameraDragging = false;
         });
 
-        /*
-         * Pan the universe by dragging the canvas.
-         */
         canvas.setOnMouseDragged(event -> {
 
-            double deltaX =
+            double dx =
                     event.getX() - dragStartX;
 
-            double deltaY =
+            double dy =
                     event.getY() - dragStartY;
 
-            if (Math.abs(deltaX) > 3.0
-                    || Math.abs(deltaY) > 3.0) {
+            if (Math.abs(dx) > 3.0
+                    || Math.abs(dy) > 3.0) {
 
                 cameraDragging = true;
             }
@@ -233,17 +234,13 @@ public class OrbitFoundryApp extends Application {
             if (cameraDragging) {
 
                 cameraOffsetX =
-                        dragStartOffsetX + deltaX;
+                        dragStartOffsetX + dx;
 
                 cameraOffsetY =
-                        dragStartOffsetY + deltaY;
+                        dragStartOffsetY + dy;
             }
         });
 
-        /*
-         * Prevent a completed pan from also triggering
-         * body selection.
-         */
         canvas.setOnMouseReleased(event -> {
 
             if (cameraDragging) {
@@ -254,9 +251,6 @@ public class OrbitFoundryApp extends Application {
         });
     }
 
-    /**
-     * Creates the bottom control bar.
-     */
     private HBox createControlBar() {
 
         Button playPauseButton =
@@ -265,11 +259,17 @@ public class OrbitFoundryApp extends Application {
         Button resetViewButton =
                 new Button("RESET VIEW");
 
+        focusButton =
+                new Button("FOCUS");
+
         Button zoomOutButton =
-                new Button("−");
+                new Button("-");
 
         Button zoomInButton =
                 new Button("+");
+
+        trailsButton =
+                new Button("TRAILS ON");
 
         speed1Button =
                 new Button("1x");
@@ -292,9 +292,6 @@ public class OrbitFoundryApp extends Application {
         zoomLabel =
                 new Label("ZOOM 100%");
 
-        /*
-         * Pause / resume.
-         */
         playPauseButton.setOnAction(event -> {
 
             paused = !paused;
@@ -311,11 +308,12 @@ public class OrbitFoundryApp extends Application {
             }
         });
 
-        /*
-         * Camera controls.
-         */
         resetViewButton.setOnAction(
                 event -> resetCamera()
+        );
+
+        focusButton.setOnAction(
+                event -> focusSelectedBody()
         );
 
         zoomOutButton.setOnAction(
@@ -330,9 +328,19 @@ public class OrbitFoundryApp extends Application {
                 )
         );
 
-        /*
-         * Simulation speed controls.
-         */
+        trailsButton.setOnAction(event -> {
+
+            trailsVisible = !trailsVisible;
+
+            trailsButton.setText(
+                    trailsVisible
+                            ? "TRAILS ON"
+                            : "TRAILS OFF"
+            );
+
+            updateTrailsButtonStyle();
+        });
+
         speed1Button.setOnAction(
                 event -> setSimulationSpeed(1)
         );
@@ -351,9 +359,12 @@ public class OrbitFoundryApp extends Application {
 
         styleControlButton(playPauseButton);
         styleControlButton(resetViewButton);
+        styleControlButton(focusButton);
 
         styleControlButton(zoomOutButton);
         styleControlButton(zoomInButton);
+
+        styleControlButton(trailsButton);
 
         styleControlButton(speed1Button);
         styleControlButton(speed10Button);
@@ -361,15 +372,16 @@ public class OrbitFoundryApp extends Application {
         styleControlButton(speed1000Button);
 
         updateSpeedButtonStyles();
-
-        Label speedLabel =
-                new Label("SPEED");
+        updateTrailsButtonStyle();
 
         Label cameraLabel =
                 new Label("CAMERA");
 
-        styleSmallLabel(speedLabel);
+        Label speedLabel =
+                new Label("SPEED");
+
         styleSmallLabel(cameraLabel);
+        styleSmallLabel(speedLabel);
 
         timeLabel.setStyle(
                 "-fx-text-fill: #E2E8F0;" +
@@ -391,13 +403,15 @@ public class OrbitFoundryApp extends Application {
 
         HBox controls =
                 new HBox(
-                        10,
+                        9,
                         playPauseButton,
                         resetViewButton,
+                        focusButton,
                         cameraLabel,
                         zoomOutButton,
                         zoomInButton,
                         zoomLabel,
+                        trailsButton,
                         speedLabel,
                         speed1Button,
                         speed10Button,
@@ -412,7 +426,12 @@ public class OrbitFoundryApp extends Application {
         );
 
         controls.setPadding(
-                new Insets(14, 20, 14, 20)
+                new Insets(
+                        14,
+                        20,
+                        14,
+                        20
+                )
         );
 
         controls.setStyle(
@@ -421,27 +440,9 @@ public class OrbitFoundryApp extends Application {
                 "-fx-border-width: 1 0 0 0;"
         );
 
-        HBox.setMargin(
-                speedLabel,
-                new Insets(0, 0, 0, 8)
-        );
-
-        HBox.setMargin(
-                statusLabel,
-                new Insets(0, 0, 0, 16)
-        );
-
-        HBox.setMargin(
-                timeLabel,
-                new Insets(0, 0, 0, 12)
-        );
-
         return controls;
     }
 
-    /**
-     * Styles a standard control button.
-     */
     private void styleControlButton(
             Button button) {
 
@@ -457,9 +458,6 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Styles small labels in the control bar.
-     */
     private void styleSmallLabel(
             Label label) {
 
@@ -470,9 +468,6 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Highlights the active simulation speed.
-     */
     private void updateSpeedButtonStyles() {
 
         styleControlButton(speed1Button);
@@ -514,9 +509,29 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Changes simulation speed.
-     */
+    private void updateTrailsButtonStyle() {
+
+        if (trailsVisible) {
+
+            trailsButton.setStyle(
+                    "-fx-background-color: #164E63;" +
+                    "-fx-text-fill: #67E8F9;" +
+                    "-fx-border-color: #0891B2;" +
+                    "-fx-border-radius: 4;" +
+                    "-fx-background-radius: 4;" +
+                    "-fx-font-size: 11px;" +
+                    "-fx-font-weight: bold;" +
+                    "-fx-cursor: hand;"
+            );
+
+        } else {
+
+            styleControlButton(
+                    trailsButton
+            );
+        }
+    }
+
     private void setSimulationSpeed(
             int multiplier) {
 
@@ -529,9 +544,6 @@ public class OrbitFoundryApp extends Application {
         }
     }
 
-    /**
-     * Updates the running-state label.
-     */
     private void updateStatusLabel() {
 
         statusLabel.setText(
@@ -541,23 +553,21 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Changes camera zoom while enforcing safe limits.
-     */
     private void changeZoom(
             double requestedZoom) {
 
-        cameraZoom = Math.max(
-                0.25,
-                Math.min(requestedZoom, 8.0)
-        );
+        cameraZoom =
+                Math.max(
+                        0.10,
+                        Math.min(
+                                requestedZoom,
+                                100.0
+                        )
+                );
 
         updateZoomLabel();
     }
 
-    /**
-     * Updates the visible camera zoom percentage.
-     */
     private void updateZoomLabel() {
 
         zoomLabel.setText(
@@ -569,23 +579,17 @@ public class OrbitFoundryApp extends Application {
     }
 
     /**
-     * Creates the initial Sun-Earth simulation.
+     * Creates the initial four-body N-body scenario.
      */
     private void createSolarSystem() {
 
-        CelestialBody sun =
+        sun =
                 new CelestialBody(
                         "Sun",
                         1.989e30,
                         6.9634e8,
-                        new Vector2D(
-                                0.0,
-                                0.0
-                        ),
-                        new Vector2D(
-                                0.0,
-                                0.0
-                        )
+                        new Vector2D(0.0, 0.0),
+                        new Vector2D(0.0, 0.0)
                 );
 
         earth =
@@ -593,37 +597,89 @@ public class OrbitFoundryApp extends Application {
                         "Earth",
                         5.972e24,
                         6.371e6,
-                        new Vector2D(
-                                AU,
-                                0.0
-                        ),
+                        new Vector2D(AU, 0.0),
                         new Vector2D(
                                 0.0,
                                 29_780.0
                         )
                 );
 
+        moon =
+                new CelestialBody(
+                        "Moon",
+                        7.342e22,
+                        1.7374e6,
+                        new Vector2D(
+                                AU + MOON_DISTANCE,
+                                0.0
+                        ),
+                        new Vector2D(
+                                0.0,
+                                30_802.0
+                        )
+                );
+
+        jupiter =
+                new CelestialBody(
+                        "Jupiter",
+                        1.898e27,
+                        6.9911e7,
+                        new Vector2D(
+                                5.204 * AU,
+                                0.0
+                        ),
+                        new Vector2D(
+                                0.0,
+                                13_070.0
+                        )
+                );
+
         simulation.addBody(sun);
         simulation.addBody(earth);
+        simulation.addBody(moon);
+        simulation.addBody(jupiter);
 
-        earthTrajectory =
-                new Trajectory(5000);
+        registerTrajectory(
+                earth,
+                5000
+        );
 
-        earthTrajectory.addPoint(
-                earth.getPosition()
+        registerTrajectory(
+                moon,
+                5000
+        );
+
+        registerTrajectory(
+                jupiter,
+                5000
         );
     }
 
-    /**
-     * Starts the live simulation loop.
-     */
+    private void registerTrajectory(
+            CelestialBody body,
+            int capacity) {
+
+        Trajectory trajectory =
+                new Trajectory(capacity);
+
+        trajectory.addPoint(
+                body.getPosition()
+        );
+
+        trajectories.put(
+                body,
+                trajectory
+        );
+    }
+
     private void startSimulation() {
 
         AnimationTimer timer =
                 new AnimationTimer() {
 
                     @Override
-                    public void handle(long now) {
+                    public void handle(
+                            long now) {
 
                         if (!paused) {
 
@@ -641,17 +697,18 @@ public class OrbitFoundryApp extends Application {
                                         BASE_TIME_STEP
                                 );
 
-                                if (i % sampleInterval == 0) {
+                                if (i % sampleInterval
+                                        == 0) {
 
-                                    earthTrajectory.addPoint(
-                                            earth.getPosition()
-                                    );
+                                    recordTrajectories();
                                 }
                             }
                         }
 
                         render();
+
                         updateTimeLabel();
+
                         bodyInspector.update();
                     }
                 };
@@ -659,9 +716,17 @@ public class OrbitFoundryApp extends Application {
         timer.start();
     }
 
-    /**
-     * Updates elapsed simulation time.
-     */
+    private void recordTrajectories() {
+
+        for (Map.Entry<CelestialBody, Trajectory> entry
+                : trajectories.entrySet()) {
+
+            entry.getValue().addPoint(
+                    entry.getKey().getPosition()
+            );
+        }
+    }
+
     private void updateTimeLabel() {
 
         double days =
@@ -676,9 +741,6 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Renders the complete simulation.
-     */
     private void render() {
 
         GraphicsContext graphics =
@@ -707,9 +769,17 @@ public class OrbitFoundryApp extends Application {
                 height
         );
 
-        drawTrajectory(
+        if (trailsVisible) {
+
+            drawAllTrajectories(
+                    graphics,
+                    width,
+                    height
+            );
+        }
+
+        drawSelectionGuide(
                 graphics,
-                earthTrajectory,
                 width,
                 height
         );
@@ -726,9 +796,6 @@ public class OrbitFoundryApp extends Application {
         }
     }
 
-    /**
-     * Draws the one-AU reference orbit.
-     */
     private void drawReferenceOrbit(
             GraphicsContext graphics,
             double width,
@@ -760,120 +827,27 @@ public class OrbitFoundryApp extends Application {
         );
     }
 
-    /**
-     * Draws one celestial body.
-     */
-    private void drawBody(
+    private void drawAllTrajectories(
             GraphicsContext graphics,
-            CelestialBody body,
             double width,
             double height) {
 
-        double centerX =
-                getCameraCenterX(width);
+        for (Map.Entry<CelestialBody, Trajectory> entry
+                : trajectories.entrySet()) {
 
-        double centerY =
-                getCameraCenterY(height);
-
-        double pixelsPerAU =
-                getPixelsPerAU();
-
-        double screenX =
-                centerX
-                        + (body.getPosition().getX()
-                        / AU)
-                        * pixelsPerAU;
-
-        double screenY =
-                centerY
-                        + (body.getPosition().getY()
-                        / AU)
-                        * pixelsPerAU;
-
-        double visualRadius;
-
-        if ("Sun".equals(body.getName())) {
-
-            graphics.setFill(
-                    Color.web("#FDB813")
+            drawTrajectory(
+                    graphics,
+                    entry.getKey(),
+                    entry.getValue(),
+                    width,
+                    height
             );
-
-            visualRadius = 14.0;
-
-        } else {
-
-            graphics.setFill(
-                    Color.web("#38BDF8")
-            );
-
-            visualRadius = 7.0;
         }
-
-        /*
-         * High-contrast gold selection ring.
-         */
-        if (body == selectedBody) {
-
-            double ringRadius =
-                    visualRadius + 7.0;
-
-            graphics.setStroke(
-                    Color.web("#FACC15")
-            );
-
-            graphics.setLineWidth(2.0);
-
-            graphics.strokeOval(
-                    screenX - ringRadius,
-                    screenY - ringRadius,
-                    ringRadius * 2.0,
-                    ringRadius * 2.0
-            );
-
-            /*
-             * Restore body fill after configuring
-             * the selection-ring stroke.
-             */
-            if ("Sun".equals(body.getName())) {
-
-                graphics.setFill(
-                        Color.web("#FDB813")
-                );
-
-            } else {
-
-                graphics.setFill(
-                        Color.web("#38BDF8")
-                );
-            }
-        }
-
-        graphics.fillOval(
-                screenX - visualRadius,
-                screenY - visualRadius,
-                visualRadius * 2.0,
-                visualRadius * 2.0
-        );
-
-        graphics.setFill(
-                Color.web("#CBD5E1")
-        );
-
-        graphics.fillText(
-                body.getName(),
-                screenX
-                        + visualRadius
-                        + 6.0,
-                screenY
-                        - visualRadius
-        );
     }
 
-    /**
-     * Draws the physics-generated Earth trajectory.
-     */
     private void drawTrajectory(
             GraphicsContext graphics,
+            CelestialBody body,
             Trajectory trajectory,
             double width,
             double height) {
@@ -894,7 +868,7 @@ public class OrbitFoundryApp extends Application {
                 getPixelsPerAU();
 
         graphics.setStroke(
-                Color.web("#0EA5E9")
+                getTrailColor(body)
         );
 
         graphics.setLineWidth(1.0);
@@ -908,14 +882,12 @@ public class OrbitFoundryApp extends Application {
 
             double screenX =
                     centerX
-                            + (position.getX()
-                            / AU)
+                            + (position.getX() / AU)
                             * pixelsPerAU;
 
             double screenY =
                     centerY
-                            + (position.getY()
-                            / AU)
+                            + (position.getY() / AU)
                             * pixelsPerAU;
 
             if (firstPoint) {
@@ -939,18 +911,196 @@ public class OrbitFoundryApp extends Application {
         graphics.stroke();
     }
 
+    private Color getTrailColor(
+            CelestialBody body) {
+
+        if (body == earth) {
+            return Color.web("#0EA5E9");
+        }
+
+        if (body == moon) {
+            return Color.web("#E2E8F0");
+        }
+
+        if (body == jupiter) {
+            return Color.web("#F97316");
+        }
+
+        return Color.web("#64748B");
+    }
+
     /**
-     * Finds a celestial body beneath a screen coordinate.
+     * Draws a subtle distance line from the Sun to the
+     * selected body.
      */
-    private CelestialBody findBodyAtScreenPosition(
-            double mouseX,
-            double mouseY) {
+    private void drawSelectionGuide(
+            GraphicsContext graphics,
+            double width,
+            double height) {
 
-        double width =
-                canvas.getWidth();
+        if (selectedBody == null
+                || selectedBody == sun) {
 
-        double height =
-                canvas.getHeight();
+            return;
+        }
+
+        ScreenPoint sunPoint =
+                getScreenPoint(
+                        sun,
+                        width,
+                        height,
+                        false
+                );
+
+        ScreenPoint selectedPoint =
+                getScreenPoint(
+                        selectedBody,
+                        width,
+                        height,
+                        false
+                );
+
+        graphics.setStroke(
+                Color.web("#475569")
+        );
+
+        graphics.setLineWidth(0.8);
+
+        graphics.setLineDashes(
+                5.0,
+                5.0
+        );
+
+        graphics.strokeLine(
+                sunPoint.x,
+                sunPoint.y,
+                selectedPoint.x,
+                selectedPoint.y
+        );
+
+        graphics.setLineDashes();
+    }
+
+    private void drawBody(
+            GraphicsContext graphics,
+            CelestialBody body,
+            double width,
+            double height) {
+
+        ScreenPoint point =
+                getScreenPoint(
+                        body,
+                        width,
+                        height,
+                        true
+                );
+
+        double visualRadius =
+                getVisualRadius(body);
+
+        graphics.setFill(
+                getBodyColor(body)
+        );
+
+        if (body == selectedBody) {
+
+            double ringRadius =
+                    visualRadius + 7.0;
+
+            graphics.setStroke(
+                    Color.web("#FACC15")
+            );
+
+            graphics.setLineWidth(2.0);
+
+            graphics.strokeOval(
+                    point.x - ringRadius,
+                    point.y - ringRadius,
+                    ringRadius * 2.0,
+                    ringRadius * 2.0
+            );
+
+            graphics.setFill(
+                    getBodyColor(body)
+            );
+        }
+
+        graphics.fillOval(
+                point.x - visualRadius,
+                point.y - visualRadius,
+                visualRadius * 2.0,
+                visualRadius * 2.0
+        );
+
+        drawSmartLabel(
+                graphics,
+                body,
+                point,
+                visualRadius
+        );
+    }
+
+    /**
+     * Keeps labels readable when nearby bodies occupy
+     * almost the same screen location.
+     */
+    private void drawSmartLabel(
+            GraphicsContext graphics,
+            CelestialBody body,
+            ScreenPoint point,
+            double visualRadius) {
+
+        graphics.setFill(
+                Color.web("#CBD5E1")
+        );
+
+        double labelX =
+                point.x + visualRadius + 6.0;
+
+        double labelY =
+                point.y - visualRadius;
+
+        if (body == earth) {
+
+            labelY =
+                    point.y - visualRadius - 8.0;
+        }
+
+        if (body == moon) {
+
+            labelX =
+                    point.x + visualRadius + 8.0;
+
+            labelY =
+                    point.y + visualRadius + 13.0;
+        }
+
+        if (body == jupiter) {
+
+            labelY =
+                    point.y - visualRadius - 4.0;
+        }
+
+        graphics.fillText(
+                body.getName(),
+                labelX,
+                labelY
+        );
+    }
+
+    /**
+     * Converts a body's physical position to screen space.
+     *
+     * At wide solar-system scales, the Moon receives a small
+     * visual separation from Earth. This does not change the
+     * physics position. It only prevents the two rendered
+     * markers from occupying the same pixels.
+     */
+    private ScreenPoint getScreenPoint(
+            CelestialBody body,
+            double width,
+            double height,
+            boolean allowMoonVisualOffset) {
 
         double centerX =
                 getCameraCenterX(width);
@@ -961,6 +1111,134 @@ public class OrbitFoundryApp extends Application {
         double pixelsPerAU =
                 getPixelsPerAU();
 
+        double screenX =
+                centerX
+                        + (body.getPosition().getX() / AU)
+                        * pixelsPerAU;
+
+        double screenY =
+                centerY
+                        + (body.getPosition().getY() / AU)
+                        * pixelsPerAU;
+
+        if (allowMoonVisualOffset
+                && body == moon) {
+
+            ScreenPoint earthPoint =
+                    getScreenPoint(
+                            earth,
+                            width,
+                            height,
+                            false
+                    );
+
+            double dx =
+                    screenX - earthPoint.x;
+
+            double dy =
+                    screenY - earthPoint.y;
+
+            double distance =
+                    Math.sqrt(
+                            dx * dx + dy * dy
+                    );
+
+            /*
+             * Only apply a visual separation when the
+             * physical Earth-Moon distance is too small
+             * to distinguish at the current zoom.
+             */
+            double minimumVisualDistance =
+                    18.0;
+
+            if (distance
+                    < minimumVisualDistance) {
+
+                if (distance < 0.001) {
+
+                    dx = 1.0;
+                    dy = -0.6;
+                    distance =
+                            Math.sqrt(
+                                    dx * dx
+                                            + dy * dy
+                            );
+                }
+
+                double scale =
+                        minimumVisualDistance
+                                / distance;
+
+                screenX =
+                        earthPoint.x
+                                + dx * scale;
+
+                screenY =
+                        earthPoint.y
+                                + dy * scale;
+            }
+        }
+
+        return new ScreenPoint(
+                screenX,
+                screenY
+        );
+    }
+
+    private Color getBodyColor(
+            CelestialBody body) {
+
+        if (body == sun) {
+            return Color.web("#FDB813");
+        }
+
+        if (body == earth) {
+            return Color.web("#38BDF8");
+        }
+
+        if (body == moon) {
+            return Color.web("#E5E7EB");
+        }
+
+        if (body == jupiter) {
+            return Color.web("#FB923C");
+        }
+
+        return Color.web("#A78BFA");
+    }
+
+    private double getVisualRadius(
+            CelestialBody body) {
+
+        if (body == sun) {
+            return 14.0;
+        }
+
+        if (body == jupiter) {
+            return 10.0;
+        }
+
+        if (body == earth) {
+            return 7.0;
+        }
+
+        if (body == moon) {
+            return 4.5;
+        }
+
+        return 6.0;
+    }
+
+    private CelestialBody findBodyAtScreenPosition(
+            double mouseX,
+            double mouseY) {
+
+        double width =
+                canvas.getWidth();
+
+        double height =
+                canvas.getHeight();
+
         CelestialBody closestBody = null;
 
         double closestDistance =
@@ -969,35 +1247,36 @@ public class OrbitFoundryApp extends Application {
         for (CelestialBody body
                 : simulation.getBodies()) {
 
-            double screenX =
-                    centerX
-                            + (body.getPosition().getX()
-                            / AU)
-                            * pixelsPerAU;
-
-            double screenY =
-                    centerY
-                            + (body.getPosition().getY()
-                            / AU)
-                            * pixelsPerAU;
+            ScreenPoint point =
+                    getScreenPoint(
+                            body,
+                            width,
+                            height,
+                            true
+                    );
 
             double dx =
-                    mouseX - screenX;
+                    mouseX - point.x;
 
             double dy =
-                    mouseY - screenY;
+                    mouseY - point.y;
 
             double distance =
                     Math.sqrt(
-                            dx * dx
-                                    + dy * dy
+                            dx * dx + dy * dy
                     );
 
             double selectionRadius =
-                    18.0;
+                    Math.max(
+                            18.0,
+                            getVisualRadius(body)
+                                    + 8.0
+                    );
 
-            if (distance <= selectionRadius
-                    && distance < closestDistance) {
+            if (distance
+                    <= selectionRadius
+                    && distance
+                    < closestDistance) {
 
                 closestBody = body;
                 closestDistance = distance;
@@ -1007,22 +1286,89 @@ public class OrbitFoundryApp extends Application {
         return closestBody;
     }
 
-    /**
-     * Synchronizes selected-body state across the
-     * canvas, sidebar, and inspector.
-     */
     private void selectBody(
             CelestialBody body) {
 
         selectedBody = body;
 
-        bodyInspector.setSelectedBody(body);
-        bodyListPanel.selectBody(body);
+        bodyInspector.setSelectedBody(
+                body
+        );
+
+        bodyListPanel.selectBody(
+                body
+        );
     }
 
     /**
-     * Restores the default camera position and zoom.
+     * Centers the camera on the selected body and chooses
+     * a useful scale for inspecting it.
      */
+    private void focusSelectedBody() {
+
+        if (selectedBody == null) {
+            return;
+        }
+
+        double targetZoom;
+
+        if (selectedBody == moon) {
+
+            /*
+             * Extremely high zoom is necessary because the
+             * Earth-Moon separation is tiny compared with 1 AU.
+             */
+            targetZoom = 55.0;
+
+        } else if (selectedBody == earth) {
+
+            targetZoom = 8.0;
+
+        } else if (selectedBody == jupiter) {
+
+            targetZoom = 0.45;
+
+        } else {
+
+            targetZoom = 1.0;
+        }
+
+        cameraZoom = targetZoom;
+
+        /*
+         * Calculate where the selected body would appear with
+         * no pan offset, then move it to canvas center.
+         */
+        double smallestDimension =
+                Math.min(
+                        canvas.getWidth(),
+                        canvas.getHeight()
+                );
+
+        double pixelsPerAU =
+                smallestDimension
+                        * 0.38
+                        * cameraZoom;
+
+        double bodyX =
+                (selectedBody.getPosition().getX()
+                        / AU)
+                        * pixelsPerAU;
+
+        double bodyY =
+                (selectedBody.getPosition().getY()
+                        / AU)
+                        * pixelsPerAU;
+
+        cameraOffsetX =
+                -bodyX;
+
+        cameraOffsetY =
+                -bodyY;
+
+        updateZoomLabel();
+    }
+
     private void resetCamera() {
 
         cameraZoom = 1.0;
@@ -1033,9 +1379,6 @@ public class OrbitFoundryApp extends Application {
         updateZoomLabel();
     }
 
-    /**
-     * Returns the current horizontal simulation origin.
-     */
     private double getCameraCenterX(
             double width) {
 
@@ -1043,9 +1386,6 @@ public class OrbitFoundryApp extends Application {
                 + cameraOffsetX;
     }
 
-    /**
-     * Returns the current vertical simulation origin.
-     */
     private double getCameraCenterY(
             double height) {
 
@@ -1053,21 +1393,12 @@ public class OrbitFoundryApp extends Application {
                 + cameraOffsetY;
     }
 
-    /**
-     * Calculates the responsive physical-to-screen scale.
-     */
     private double getPixelsPerAU() {
-
-        double availableWidth =
-                canvas.getWidth();
-
-        double availableHeight =
-                canvas.getHeight();
 
         double smallestDimension =
                 Math.min(
-                        availableWidth,
-                        availableHeight
+                        canvas.getWidth(),
+                        canvas.getHeight()
                 );
 
         return smallestDimension
@@ -1075,7 +1406,26 @@ public class OrbitFoundryApp extends Application {
                 * cameraZoom;
     }
 
-    public static void main(String[] args) {
+    /**
+     * Simple immutable screen-coordinate pair.
+     */
+    private static final class ScreenPoint {
+
+        private final double x;
+        private final double y;
+
+        private ScreenPoint(
+                double x,
+                double y) {
+
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    public static void main(
+            String[] args) {
+
         launch(args);
     }
 }
