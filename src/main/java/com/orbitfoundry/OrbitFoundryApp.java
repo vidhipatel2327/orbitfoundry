@@ -2,9 +2,11 @@ package com.orbitfoundry;
 
 import com.orbitfoundry.math.Vector2D;
 import com.orbitfoundry.model.CelestialBody;
+import com.orbitfoundry.physics.CollisionEngine;
 import com.orbitfoundry.simulation.SimulationEngine;
 import com.orbitfoundry.ui.BodyInspector;
 import com.orbitfoundry.ui.BodyListPanel;
+import com.orbitfoundry.ui.SystemPanel;
 import com.orbitfoundry.visualization.Trajectory;
 
 import javafx.animation.AnimationTimer;
@@ -19,27 +21,48 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * OrbitFoundry desktop gravitational physics laboratory.
  */
 public class OrbitFoundryApp extends Application {
 
-    private static final double WIDTH = 1200.0;
-    private static final double HEIGHT = 800.0;
+    private static final double WIDTH = 1400.0;
+    private static final double HEIGHT = 850.0;
 
     private static final double AU = 1.496e11;
     private static final double BASE_TIME_STEP = 3_600.0;
     private static final double MOON_DISTANCE = 3.844e8;
+
+    private static final String[] CUSTOM_COLORS = {
+            "#A78BFA",
+            "#22C55E",
+            "#EC4899",
+            "#EF4444",
+            "#14B8A6",
+            "#EAB308",
+            "#8B5CF6",
+            "#F43F5E",
+            "#10B981",
+            "#F59E0B",
+            "#06B6D4",
+            "#D946EF"
+    };
 
     private SimulationEngine simulation =
             new SimulationEngine();
 
     private final Map<CelestialBody, Trajectory> trajectories =
             new HashMap<>();
+
+    private final Map<CelestialBody, Color> bodyColors =
+            new HashMap<>();
+
+    private int nextCustomColorIndex = 0;
 
     private Canvas canvas;
 
@@ -50,6 +73,22 @@ public class OrbitFoundryApp extends Application {
 
     private BodyListPanel bodyListPanel;
     private BodyInspector bodyInspector;
+    private SystemPanel systemPanel;
+
+    private VBox rightContent;
+    private ScrollPane rightScroll;
+
+    private VBox addBodyPanel;
+
+    private TextField addNameField;
+    private TextField addMassField;
+    private TextField addRadiusField;
+    private TextField addXField;
+    private TextField addYField;
+    private TextField addVxField;
+    private TextField addVyField;
+
+    private Label addBodyErrorLabel;
 
     private Button speed1Button;
     private Button speed10Button;
@@ -104,6 +143,48 @@ public class OrbitFoundryApp extends Application {
         bodyInspector =
                 new BodyInspector();
 
+        systemPanel =
+                new SystemPanel();
+
+        addBodyPanel =
+                createAddBodyPanel();
+
+        rightContent =
+                new VBox(
+                        0,
+                        bodyInspector,
+                        systemPanel
+                );
+
+        rightContent.setFillWidth(true);
+
+        rightScroll =
+                new ScrollPane(
+                        rightContent
+                );
+
+        rightScroll.setFitToWidth(true);
+        rightScroll.setFitToHeight(false);
+
+        rightScroll.setHbarPolicy(
+                ScrollPane.ScrollBarPolicy.NEVER
+        );
+
+        rightScroll.setVbarPolicy(
+                ScrollPane.ScrollBarPolicy.AS_NEEDED
+        );
+
+        rightScroll.setPrefWidth(285);
+        rightScroll.setMinWidth(230);
+        rightScroll.setMaxWidth(330);
+
+        rightScroll.setStyle(
+                "-fx-background: #0B1120;" +
+                "-fx-background-color: #0B1120;" +
+                "-fx-border-color: #1E293B;" +
+                "-fx-border-width: 0 0 0 1;"
+        );
+
         HBox topBar =
                 createTopBar();
 
@@ -116,7 +197,7 @@ public class OrbitFoundryApp extends Application {
         root.setTop(topBar);
         root.setLeft(bodyListPanel);
         root.setCenter(simulationPane);
-        root.setRight(bodyInspector);
+        root.setRight(rightScroll);
         root.setBottom(bottomBar);
 
         root.setStyle(
@@ -136,15 +217,15 @@ public class OrbitFoundryApp extends Application {
 
         stage.setScene(scene);
 
-        stage.setMinWidth(1000);
-        stage.setMinHeight(680);
-
-        loadScenario(
-                currentScenario
-        );
+        stage.setMinWidth(950);
+        stage.setMinHeight(650);
 
         bodyListPanel.setOnBodySelected(
                 this::selectBody
+        );
+
+        loadScenario(
+                currentScenario
         );
 
         stage.show();
@@ -162,9 +243,6 @@ public class OrbitFoundryApp extends Application {
         startSimulation();
     }
 
-    /**
-     * Main application toolbar.
-     */
     private HBox createTopBar() {
 
         Label title =
@@ -198,24 +276,16 @@ public class OrbitFoundryApp extends Application {
                 new MenuButton("SCENARIOS");
 
         MenuItem solarSystem =
-                new MenuItem(
-                        "Solar System"
-                );
+                new MenuItem("Solar System");
 
         MenuItem earthMoon =
-                new MenuItem(
-                        "Earth - Moon"
-                );
+                new MenuItem("Earth - Moon");
 
         MenuItem binaryStars =
-                new MenuItem(
-                        "Binary Stars"
-                );
+                new MenuItem("Binary Stars");
 
         MenuItem threeBody =
-                new MenuItem(
-                        "Three-Body Chaos"
-                );
+                new MenuItem("Three-Body Chaos");
 
         scenarios
                 .getItems()
@@ -256,7 +326,7 @@ public class OrbitFoundryApp extends Application {
 
         addBody.setOnAction(
                 event ->
-                        showAddBodyDialog()
+                        showAddBodyPanel()
         );
 
         removeBody.setOnAction(
@@ -271,17 +341,9 @@ public class OrbitFoundryApp extends Application {
                         )
         );
 
-        styleControlButton(
-                addBody
-        );
-
-        styleControlButton(
-                removeBody
-        );
-
-        styleControlButton(
-                startOver
-        );
+        styleControlButton(addBody);
+        styleControlButton(removeBody);
+        styleControlButton(startOver);
 
         scenarios.setStyle(
                 "-fx-background-color: #111827;" +
@@ -335,9 +397,6 @@ public class OrbitFoundryApp extends Application {
         return top;
     }
 
-    /**
-     * Simulation and camera controls.
-     */
     private HBox createBottomBar() {
 
         Button playPause =
@@ -385,20 +444,12 @@ public class OrbitFoundryApp extends Application {
 
             if (paused) {
 
-                playPause.setText(
-                        "PLAY"
-                );
-
-                statusLabel.setText(
-                        "PAUSED"
-                );
+                playPause.setText("PLAY");
+                statusLabel.setText("PAUSED");
 
             } else {
 
-                playPause.setText(
-                        "PAUSE"
-                );
-
+                playPause.setText("PAUSE");
                 updateStatusLabel();
             }
         });
@@ -546,8 +597,353 @@ public class OrbitFoundryApp extends Application {
     }
 
     /**
-     * Loads one of OrbitFoundry's predefined experiments.
+     * Creates the in-app custom-body editor.
      */
+    private VBox createAddBodyPanel() {
+
+        Label heading =
+                new Label("CREATE BODY");
+
+        heading.setStyle(
+                "-fx-text-fill: #F8FAFC;" +
+                "-fx-font-size: 13px;" +
+                "-fx-font-weight: bold;"
+        );
+
+        Label subtitle =
+                new Label(
+                        "Add a celestial body without leaving the simulation."
+                );
+
+        subtitle.setWrapText(true);
+
+        subtitle.setStyle(
+                "-fx-text-fill: #64748B;" +
+                "-fx-font-size: 10px;"
+        );
+
+        addNameField =
+                createEditorField(
+                        "New Body"
+                );
+
+        addMassField =
+                createEditorField(
+                        "5.972e24"
+                );
+
+        addRadiusField =
+                createEditorField(
+                        "6.371e6"
+                );
+
+        addXField =
+                createEditorField(
+                        "1.496e11"
+                );
+
+        addYField =
+                createEditorField(
+                        "0"
+                );
+
+        addVxField =
+                createEditorField(
+                        "0"
+                );
+
+        addVyField =
+                createEditorField(
+                        "29780"
+                );
+
+        addBodyErrorLabel =
+                new Label();
+
+        addBodyErrorLabel.setWrapText(true);
+
+        addBodyErrorLabel.setStyle(
+                "-fx-text-fill: #F87171;" +
+                "-fx-font-size: 10px;"
+        );
+
+        Button create =
+                new Button("CREATE");
+
+        Button cancel =
+                new Button("CANCEL");
+
+        styleControlButton(create);
+        styleControlButton(cancel);
+
+        create.setOnAction(
+                event ->
+                        createCustomBodyFromPanel()
+        );
+
+        cancel.setOnAction(
+                event ->
+                        hideAddBodyPanel()
+        );
+
+        HBox actions =
+                new HBox(
+                        8,
+                        create,
+                        cancel
+                );
+
+        VBox panel =
+                new VBox(
+                        9,
+                        heading,
+                        subtitle,
+                        createEditorRow(
+                                "NAME",
+                                addNameField
+                        ),
+                        createEditorRow(
+                                "MASS (KG)",
+                                addMassField
+                        ),
+                        createEditorRow(
+                                "RADIUS (M)",
+                                addRadiusField
+                        ),
+                        createEditorRow(
+                                "POSITION X (M)",
+                                addXField
+                        ),
+                        createEditorRow(
+                                "POSITION Y (M)",
+                                addYField
+                        ),
+                        createEditorRow(
+                                "VELOCITY X (M/S)",
+                                addVxField
+                        ),
+                        createEditorRow(
+                                "VELOCITY Y (M/S)",
+                                addVyField
+                        ),
+                        addBodyErrorLabel,
+                        actions
+                );
+
+        panel.setPadding(
+                new Insets(16)
+        );
+
+        panel.setStyle(
+                "-fx-background-color: #0F172A;" +
+                "-fx-border-color: #334155;" +
+                "-fx-border-width: 0 0 1 0;"
+        );
+
+        return panel;
+    }
+
+    private TextField createEditorField(
+            String value) {
+
+        TextField field =
+                new TextField(value);
+
+        field.setMaxWidth(
+                Double.MAX_VALUE
+        );
+
+        field.setStyle(
+                "-fx-background-color: #111827;" +
+                "-fx-text-fill: #E2E8F0;" +
+                "-fx-border-color: #334155;" +
+                "-fx-border-radius: 4;" +
+                "-fx-background-radius: 4;"
+        );
+
+        return field;
+    }
+
+    private VBox createEditorRow(
+            String title,
+            TextField field) {
+
+        Label label =
+                new Label(title);
+
+        label.setStyle(
+                "-fx-text-fill: #64748B;" +
+                "-fx-font-size: 9px;" +
+                "-fx-font-weight: bold;"
+        );
+
+        return new VBox(
+                3,
+                label,
+                field
+        );
+    }
+
+    private void showAddBodyPanel() {
+
+        if (!rightContent
+                .getChildren()
+                .contains(addBodyPanel)) {
+
+            rightContent
+                    .getChildren()
+                    .add(
+                            0,
+                            addBodyPanel
+                    );
+        }
+
+        addBodyErrorLabel.setText("");
+
+        rightScroll.setVvalue(0.0);
+
+        /*
+         * Pause while editing so users do not lose the
+         * body they are trying to position.
+         */
+        paused = true;
+        statusLabel.setText("PAUSED • EDITING BODY");
+    }
+
+    private void hideAddBodyPanel() {
+
+        rightContent
+                .getChildren()
+                .remove(addBodyPanel);
+
+        addBodyErrorLabel.setText("");
+    }
+
+    private void createCustomBodyFromPanel() {
+
+        try {
+
+            String name =
+                    addNameField
+                            .getText()
+                            .trim();
+
+            if (name.isBlank()) {
+
+                throw new IllegalArgumentException(
+                        "Name cannot be blank."
+                );
+            }
+
+            double mass =
+                    Double.parseDouble(
+                            addMassField.getText()
+                    );
+
+            double radius =
+                    Double.parseDouble(
+                            addRadiusField.getText()
+                    );
+
+            double x =
+                    Double.parseDouble(
+                            addXField.getText()
+                    );
+
+            double y =
+                    Double.parseDouble(
+                            addYField.getText()
+                    );
+
+            double vx =
+                    Double.parseDouble(
+                            addVxField.getText()
+                    );
+
+            double vy =
+                    Double.parseDouble(
+                            addVyField.getText()
+                    );
+
+            if (!Double.isFinite(mass)
+                    || mass <= 0) {
+
+                throw new IllegalArgumentException(
+                        "Mass must be greater than zero."
+                );
+            }
+
+            if (!Double.isFinite(radius)
+                    || radius <= 0) {
+
+                throw new IllegalArgumentException(
+                        "Radius must be greater than zero."
+                );
+            }
+
+            if (!Double.isFinite(x)
+                    || !Double.isFinite(y)
+                    || !Double.isFinite(vx)
+                    || !Double.isFinite(vy)) {
+
+                throw new IllegalArgumentException(
+                        "Position and velocity must be finite numbers."
+                );
+            }
+
+            CelestialBody body =
+                    new CelestialBody(
+                            name,
+                            mass,
+                            radius,
+                            new Vector2D(
+                                    x,
+                                    y
+                            ),
+                            new Vector2D(
+                                    vx,
+                                    vy
+                            )
+                    );
+
+            simulation.addBody(body);
+
+            assignCustomColor(body);
+
+            registerTrajectory(
+                    body,
+                    5000
+            );
+
+            refreshBodyList();
+
+            selectBody(body);
+
+            systemPanel.addEvent(
+                    "Created body: "
+                            + body.getName()
+            );
+
+            hideAddBodyPanel();
+
+            paused = false;
+
+            updateStatusLabel();
+
+        } catch (NumberFormatException exception) {
+
+            addBodyErrorLabel.setText(
+                    "Enter valid numbers. Scientific notation such as 5.972e24 is supported."
+            );
+
+        } catch (IllegalArgumentException exception) {
+
+            addBodyErrorLabel.setText(
+                    exception.getMessage()
+            );
+        }
+    }
+
     private void loadScenario(
             String scenario) {
 
@@ -558,6 +954,9 @@ public class OrbitFoundryApp extends Application {
                 new SimulationEngine();
 
         trajectories.clear();
+        bodyColors.clear();
+
+        nextCustomColorIndex = 0;
 
         selectedBody = null;
 
@@ -565,6 +964,12 @@ public class OrbitFoundryApp extends Application {
         earth = null;
         moon = null;
         jupiter = null;
+
+        hideAddBodyPanel();
+
+        if (systemPanel != null) {
+            systemPanel.clearEvents();
+        }
 
         switch (scenario) {
 
@@ -586,9 +991,7 @@ public class OrbitFoundryApp extends Application {
                 break;
         }
 
-        bodyListPanel.setBodies(
-                simulation.getBodies()
-        );
+        refreshBodyList();
 
         bodyListPanel.clearSelection();
 
@@ -606,81 +1009,92 @@ public class OrbitFoundryApp extends Application {
         resetCamera();
 
         updateTimeLabel();
+
+        if (systemPanel != null) {
+
+            systemPanel.addEvent(
+                    "Loaded scenario: "
+                            + currentScenario
+            );
+        }
     }
 
     private void createSolarSystemScenario() {
 
         sun =
-                createBody(
+                createScenarioBody(
                         "Sun",
                         1.989e30,
                         6.9634e8,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0
+                        0,
+                        0,
+                        0,
+                        0,
+                        "#FDB813"
                 );
 
         earth =
-                createBody(
+                createScenarioBody(
                         "Earth",
                         5.972e24,
                         6.371e6,
                         AU,
-                        0.0,
-                        0.0,
-                        29_780.0
+                        0,
+                        0,
+                        29_780,
+                        "#38BDF8"
                 );
 
         moon =
-                createBody(
+                createScenarioBody(
                         "Moon",
                         7.342e22,
                         1.7374e6,
                         AU + MOON_DISTANCE,
-                        0.0,
-                        0.0,
-                        30_802.0
+                        0,
+                        0,
+                        30_802,
+                        "#E5E7EB"
                 );
 
         jupiter =
-                createBody(
+                createScenarioBody(
                         "Jupiter",
                         1.898e27,
                         6.9911e7,
                         5.204 * AU,
-                        0.0,
-                        0.0,
-                        13_070.0
+                        0,
+                        0,
+                        13_070,
+                        "#FB923C"
                 );
     }
 
     private void createEarthMoonScenario() {
 
         earth =
-                createBody(
+                createScenarioBody(
                         "Earth",
                         5.972e24,
                         6.371e6,
-                        0.0,
-                        0.0,
-                        0.0,
-                        -12.5
+                        0,
+                        0,
+                        0,
+                        -12.5,
+                        "#38BDF8"
                 );
 
         moon =
-                createBody(
+                createScenarioBody(
                         "Moon",
                         7.342e22,
                         1.7374e6,
                         MOON_DISTANCE,
-                        0.0,
-                        0.0,
-                        1_009.5
+                        0,
+                        0,
+                        1_009.5,
+                        "#E5E7EB"
                 );
-
-        cameraZoom =
-                55.0;
     }
 
     private void createBinaryStarScenario() {
@@ -688,82 +1102,96 @@ public class OrbitFoundryApp extends Application {
         double separation =
                 1.5e11;
 
-        createBody(
+        createScenarioBody(
                 "Star A",
                 1.3e30,
-                5.0e8,
-                -separation / 2.0,
-                0.0,
-                0.0,
-                -17_000.0
+                5e8,
+                -separation / 2,
+                0,
+                0,
+                -17_000,
+                "#FBBF24"
         );
 
-        createBody(
+        createScenarioBody(
                 "Star B",
                 1.3e30,
-                5.0e8,
-                separation / 2.0,
-                0.0,
-                0.0,
-                17_000.0
+                5e8,
+                separation / 2,
+                0,
+                0,
+                17_000,
+                "#F97316"
         );
     }
 
     private void createThreeBodyScenario() {
 
-        createBody(
+        createScenarioBody(
                 "Star Alpha",
-                1.0e30,
-                5.0e8,
-                -8.0e10,
-                0.0,
-                0.0,
-                -14_000.0
+                1e30,
+                5e8,
+                -8e10,
+                0,
+                0,
+                -14_000,
+                "#FBBF24"
         );
 
-        createBody(
+        createScenarioBody(
                 "Star Beta",
-                1.0e30,
-                5.0e8,
-                8.0e10,
-                0.0,
-                0.0,
-                14_000.0
+                1e30,
+                5e8,
+                8e10,
+                0,
+                0,
+                14_000,
+                "#F97316"
         );
 
-        createBody(
+        createScenarioBody(
                 "Wanderer",
-                5.0e29,
-                4.0e8,
-                0.0,
+                5e29,
+                4e8,
+                0,
                 1.2e11,
-                17_000.0,
-                0.0
+                17_000,
+                0,
+                "#A78BFA"
         );
     }
 
-    /**
-     * Central creation path for scenario and custom bodies.
-     */
-    private CelestialBody createBody(
+    private CelestialBody createScenarioBody(
             String name,
             double mass,
             double radius,
             double x,
             double y,
             double vx,
-            double vy) {
+            double vy,
+            String color) {
 
         CelestialBody body =
                 new CelestialBody(
                         name,
                         mass,
                         radius,
-                        new Vector2D(x, y),
-                        new Vector2D(vx, vy)
+                        new Vector2D(
+                                x,
+                                y
+                        ),
+                        new Vector2D(
+                                vx,
+                                vy
+                        )
                 );
 
         simulation.addBody(body);
+
+        bodyColors.put(
+                body,
+                Color.web(color)
+        );
 
         registerTrajectory(
                 body,
@@ -773,227 +1201,31 @@ public class OrbitFoundryApp extends Application {
         return body;
     }
 
-    /**
-     * Custom-body editor.
-     */
-    private void showAddBodyDialog() {
+    private void assignCustomColor(
+            CelestialBody body) {
 
-        Dialog<CelestialBody> dialog =
-                new Dialog<>();
+        String color =
+                CUSTOM_COLORS[
+                        nextCustomColorIndex
+                                % CUSTOM_COLORS.length
+                ];
 
-        dialog.setTitle(
-                "Create Celestial Body"
-        );
+        nextCustomColorIndex++;
 
-        dialog.setHeaderText(
-                "Add a body to the current simulation"
-        );
-
-        ButtonType add =
-                new ButtonType(
-                        "Add Body",
-                        ButtonBar.ButtonData.OK_DONE
-                );
-
-        dialog
-                .getDialogPane()
-                .getButtonTypes()
-                .addAll(
-                        add,
-                        ButtonType.CANCEL
-                );
-
-        TextField name =
-                new TextField(
-                        "New Body"
-                );
-
-        TextField mass =
-                new TextField(
-                        "5.972e24"
-                );
-
-        TextField radius =
-                new TextField(
-                        "6.371e6"
-                );
-
-        TextField x =
-                new TextField(
-                        "1.496e11"
-                );
-
-        TextField y =
-                new TextField(
-                        "0"
-                );
-
-        TextField vx =
-                new TextField(
-                        "0"
-                );
-
-        TextField vy =
-                new TextField(
-                        "29780"
-                );
-
-        GridPane grid =
-                new GridPane();
-
-        grid.setHgap(10);
-        grid.setVgap(10);
-
-        grid.setPadding(
-                new Insets(20)
-        );
-
-        addField(
-                grid,
-                0,
-                "Name",
-                name
-        );
-
-        addField(
-                grid,
-                1,
-                "Mass (kg)",
-                mass
-        );
-
-        addField(
-                grid,
-                2,
-                "Radius (m)",
-                radius
-        );
-
-        addField(
-                grid,
-                3,
-                "Position X (m)",
-                x
-        );
-
-        addField(
-                grid,
-                4,
-                "Position Y (m)",
-                y
-        );
-
-        addField(
-                grid,
-                5,
-                "Velocity X (m/s)",
-                vx
-        );
-
-        addField(
-                grid,
-                6,
-                "Velocity Y (m/s)",
-                vy
-        );
-
-        dialog
-                .getDialogPane()
-                .setContent(grid);
-
-        dialog.setResultConverter(
-                button -> {
-
-                    if (button != add) {
-                        return null;
-                    }
-
-                    try {
-
-                        return new CelestialBody(
-                                name.getText(),
-                                Double.parseDouble(
-                                        mass.getText()
-                                ),
-                                Double.parseDouble(
-                                        radius.getText()
-                                ),
-                                new Vector2D(
-                                        Double.parseDouble(
-                                                x.getText()
-                                        ),
-                                        Double.parseDouble(
-                                                y.getText()
-                                        )
-                                ),
-                                new Vector2D(
-                                        Double.parseDouble(
-                                                vx.getText()
-                                        ),
-                                        Double.parseDouble(
-                                                vy.getText()
-                                        )
-                                )
-                        );
-
-                    } catch (RuntimeException exception) {
-
-                        return null;
-                    }
-                }
-        );
-
-        Optional<CelestialBody> result =
-                dialog.showAndWait();
-
-        if (result.isEmpty()) {
-            return;
-        }
-
-        CelestialBody body =
-                result.get();
-
-        simulation.addBody(body);
-
-        registerTrajectory(
+        bodyColors.put(
                 body,
-                5000
-        );
-
-        bodyListPanel.setBodies(
-                simulation.getBodies()
-        );
-
-        selectBody(body);
-    }
-
-    private void addField(
-            GridPane grid,
-            int row,
-            String label,
-            TextField field) {
-
-        grid.add(
-                new Label(label),
-                0,
-                row
-        );
-
-        grid.add(
-                field,
-                1,
-                row
+                Color.web(color)
         );
     }
 
-    /**
-     * Removes the selected body.
-     */
     private void removeSelectedBody() {
 
         if (selectedBody == null) {
             return;
         }
+
+        String name =
+                selectedBody.getName();
 
         simulation.removeBody(
                 selectedBody
@@ -1003,14 +1235,21 @@ public class OrbitFoundryApp extends Application {
                 selectedBody
         );
 
+        bodyColors.remove(
+                selectedBody
+        );
+
         selectedBody = null;
 
         bodyInspector.setSelectedBody(
                 null
         );
 
-        bodyListPanel.setBodies(
-                simulation.getBodies()
+        refreshBodyList();
+
+        systemPanel.addEvent(
+                "Removed body: "
+                        + name
         );
     }
 
@@ -1056,6 +1295,8 @@ public class OrbitFoundryApp extends Application {
                                         BASE_TIME_STEP
                                 );
 
+                                processCollisions();
+
                                 if (i % interval == 0) {
                                     recordTrajectories();
                                 }
@@ -1067,10 +1308,177 @@ public class OrbitFoundryApp extends Application {
                         updateTimeLabel();
 
                         bodyInspector.update();
+
+                        systemPanel.update(
+                                simulation.getBodies(),
+                                simulation.getElapsedTime()
+                        );
                     }
                 };
 
         timer.start();
+    }
+
+    private void processCollisions() {
+
+        List<CelestialBody> bodies =
+                new ArrayList<>(
+                        simulation.getBodies()
+                );
+
+        for (int i = 0;
+             i < bodies.size();
+             i++) {
+
+            for (int j = i + 1;
+                 j < bodies.size();
+                 j++) {
+
+                CelestialBody first =
+                        bodies.get(i);
+
+                CelestialBody second =
+                        bodies.get(j);
+
+                if (!simulation
+                        .getBodies()
+                        .contains(first)
+                        ||
+                        !simulation
+                                .getBodies()
+                                .contains(second)) {
+
+                    continue;
+                }
+
+                if (CollisionEngine.areColliding(
+                        first,
+                        second)) {
+
+                    mergeCollision(
+                            first,
+                            second
+                    );
+
+                    return;
+                }
+            }
+        }
+    }
+
+    private void mergeCollision(
+            CelestialBody first,
+            CelestialBody second) {
+
+        String mergedName =
+                first.getName()
+                        + "+"
+                        + second.getName();
+
+        CelestialBody merged =
+                CollisionEngine.merge(
+                        first,
+                        second,
+                        mergedName
+                );
+
+        Color mergedColor =
+                chooseMergedColor(
+                        first,
+                        second
+                );
+
+        boolean selectionAffected =
+                selectedBody == first
+                        || selectedBody == second;
+
+        simulation.removeBody(first);
+        simulation.removeBody(second);
+
+        trajectories.remove(first);
+        trajectories.remove(second);
+
+        bodyColors.remove(first);
+        bodyColors.remove(second);
+
+        simulation.addBody(merged);
+
+        bodyColors.put(
+                merged,
+                mergedColor
+        );
+
+        registerTrajectory(
+                merged,
+                5000
+        );
+
+        updateSpecialBodyReferences(
+                first,
+                second,
+                merged
+        );
+
+        refreshBodyList();
+
+        if (selectionAffected) {
+            selectBody(merged);
+        }
+
+        systemPanel.addEvent(
+                "Collision: "
+                        + first.getName()
+                        + " + "
+                        + second.getName()
+                        + " → "
+                        + merged.getName()
+        );
+    }
+
+    private Color chooseMergedColor(
+            CelestialBody first,
+            CelestialBody second) {
+
+        CelestialBody dominant =
+                first.getMass()
+                        >= second.getMass()
+                        ? first
+                        : second;
+
+        return bodyColors.getOrDefault(
+                dominant,
+                Color.web("#A78BFA")
+        );
+    }
+
+    private void updateSpecialBodyReferences(
+            CelestialBody first,
+            CelestialBody second,
+            CelestialBody merged) {
+
+        if (first == sun
+                || second == sun) {
+
+            sun = merged;
+        }
+
+        if (first == earth
+                || second == earth) {
+
+            earth = merged;
+        }
+
+        if (first == moon
+                || second == moon) {
+
+            moon = null;
+        }
+
+        if (first == jupiter
+                || second == jupiter) {
+
+            jupiter = merged;
+        }
     }
 
     private void recordTrajectories() {
@@ -1086,6 +1494,13 @@ public class OrbitFoundryApp extends Application {
                                     .getPosition()
                     );
         }
+    }
+
+    private void refreshBodyList() {
+
+        bodyListPanel.setBodies(
+                simulation.getBodies()
+        );
     }
 
     private void configureCanvasInteraction() {
@@ -1114,18 +1529,18 @@ public class OrbitFoundryApp extends Application {
             double delta =
                     event.getDeltaY();
 
-            if (delta == 0.0) {
+            if (delta == 0) {
                 delta =
                         event.getDeltaX();
             }
 
-            if (delta > 0.0) {
+            if (delta > 0) {
 
                 changeZoom(
                         cameraZoom * 1.10
                 );
 
-            } else if (delta < 0.0) {
+            } else if (delta < 0) {
 
                 changeZoom(
                         cameraZoom / 1.10
@@ -1171,10 +1586,12 @@ public class OrbitFoundryApp extends Application {
             if (cameraDragging) {
 
                 cameraOffsetX =
-                        dragStartOffsetX + dx;
+                        dragStartOffsetX
+                                + dx;
 
                 cameraOffsetY =
-                        dragStartOffsetY + dy;
+                        dragStartOffsetY
+                                + dy;
             }
         });
 
@@ -1260,7 +1677,7 @@ public class OrbitFoundryApp extends Application {
                                 0,
                                 1,
                                 1,
-                                0.75
+                                0.72
                         )
         );
 
@@ -1316,10 +1733,13 @@ public class OrbitFoundryApp extends Application {
 
         CelestialBody origin =
                 sun != null
+                        && simulation
+                        .getBodies()
+                        .contains(sun)
                         ? sun
                         : simulation
-                        .getBodies()
-                        .get(0);
+                                .getBodies()
+                                .get(0);
 
         if (selectedBody == origin) {
             return;
@@ -1420,6 +1840,7 @@ public class OrbitFoundryApp extends Application {
                         - radius;
 
         if (body == moon) {
+
             labelY =
                     point.y
                             + radius
@@ -1445,13 +1866,11 @@ public class OrbitFoundryApp extends Application {
                         height
                 );
 
-        /*
-         * Maintain visible separation between Earth and Moon
-         * when the physical scale collapses them onto the same
-         * screen pixels.
-         */
         if (body == moon
-                && earth != null) {
+                && earth != null
+                && simulation
+                        .getBodies()
+                        .contains(earth)) {
 
             ScreenPoint earthPoint =
                     toScreen(
@@ -1461,17 +1880,20 @@ public class OrbitFoundryApp extends Application {
                     );
 
             double dx =
-                    actual.x - earthPoint.x;
+                    actual.x
+                            - earthPoint.x;
 
             double dy =
-                    actual.y - earthPoint.y;
+                    actual.y
+                            - earthPoint.y;
 
             double distance =
                     Math.sqrt(
-                            dx * dx + dy * dy
+                            dx * dx
+                                    + dy * dy
                     );
 
-            if (distance < 20.0) {
+            if (distance < 20) {
 
                 if (distance < 0.001) {
 
@@ -1486,7 +1908,7 @@ public class OrbitFoundryApp extends Application {
                 }
 
                 double scale =
-                        20.0 / distance;
+                        20 / distance;
 
                 return new ScreenPoint(
                         earthPoint.x
@@ -1509,13 +1931,13 @@ public class OrbitFoundryApp extends Application {
                 getPixelsPerAU();
 
         return new ScreenPoint(
-                width / 2.0
+                width / 2
                         + cameraOffsetX
                         + position.getX()
                         / AU
                         * scale,
 
-                height / 2.0
+                height / 2
                         + cameraOffsetY
                         + position.getY()
                         / AU
@@ -1551,7 +1973,8 @@ public class OrbitFoundryApp extends Application {
 
             double distance =
                     Math.sqrt(
-                            dx * dx + dy * dy
+                            dx * dx
+                                    + dy * dy
                     );
 
             if (distance <= 20
@@ -1588,12 +2011,19 @@ public class OrbitFoundryApp extends Application {
         }
 
         if (selectedBody == moon) {
+
             cameraZoom = 55;
+
         } else if (selectedBody == earth) {
+
             cameraZoom = 8;
+
         } else if (selectedBody == jupiter) {
+
             cameraZoom = 0.45;
+
         } else {
+
             cameraZoom = 2;
         }
 
@@ -1620,31 +2050,10 @@ public class OrbitFoundryApp extends Application {
     private Color getBodyColor(
             CelestialBody body) {
 
-        if (body == sun) {
-            return Color.web("#FDB813");
-        }
-
-        if (body == earth) {
-            return Color.web("#38BDF8");
-        }
-
-        if (body == moon) {
-            return Color.web("#E5E7EB");
-        }
-
-        if (body == jupiter) {
-            return Color.web("#FB923C");
-        }
-
-        String name =
-                body.getName()
-                        .toLowerCase();
-
-        if (name.contains("star")) {
-            return Color.web("#FBBF24");
-        }
-
-        return Color.web("#A78BFA");
+        return bodyColors.getOrDefault(
+                body,
+                Color.web("#A78BFA")
+        );
     }
 
     private double getVisualRadius(
@@ -1771,12 +2180,19 @@ public class OrbitFoundryApp extends Application {
         Button active;
 
         if (speedMultiplier == 1) {
+
             active = speed1Button;
+
         } else if (speedMultiplier == 100) {
+
             active = speed100Button;
+
         } else if (speedMultiplier == 1000) {
+
             active = speed1000Button;
+
         } else {
+
             active = speed10Button;
         }
 
@@ -1797,12 +2213,12 @@ public class OrbitFoundryApp extends Application {
 
             trailsButton.setStyle(
                     "-fx-background-color: #164E63;" +
-                    "-fx-text-fill: #67E8F9;" +
-                    "-fx-border-color: #0891B2;" +
-                    "-fx-border-radius: 4;" +
-                    "-fx-background-radius: 4;" +
-                    "-fx-font-size: 11px;" +
-                    "-fx-font-weight: bold;"
+                "-fx-text-fill: #67E8F9;" +
+                "-fx-border-color: #0891B2;" +
+                "-fx-border-radius: 4;" +
+                "-fx-background-radius: 4;" +
+                "-fx-font-size: 11px;" +
+                "-fx-font-weight: bold;"
             );
 
         } else {
