@@ -3,33 +3,18 @@ package com.orbitfoundry.physics;
 import com.orbitfoundry.math.Vector2D;
 import com.orbitfoundry.model.CelestialBody;
 
+import java.util.List;
+
 /**
- * Performs gravitational calculations between celestial bodies.
- *
- * All calculations use SI units:
- * mass         -> kilograms
- * distance     -> meters
- * acceleration -> meters per second squared
+ * Newtonian gravitational calculations used by OrbitFoundry.
  */
 public final class GravityEngine {
 
-    /**
-     * Newtonian gravitational constant in m^3 kg^-1 s^-2.
-     */
     public static final double G = 6.67430e-11;
 
     private GravityEngine() {
-        // Utility class - prevent instantiation.
     }
 
-    /**
-     * Calculates the gravitational acceleration experienced by one body
-     * because of another body.
-     *
-     * @param target the body experiencing the acceleration
-     * @param source the body producing the gravitational field
-     * @return acceleration vector acting on the target
-     */
     public static Vector2D calculateAcceleration(
             CelestialBody target,
             CelestialBody source) {
@@ -38,8 +23,7 @@ public final class GravityEngine {
             throw new IllegalArgumentException("Bodies cannot be null.");
         }
 
-        Vector2D displacement =
-                source.getPosition().subtract(target.getPosition());
+        Vector2D displacement = source.getPosition().subtract(target.getPosition());
 
         double distanceSquared =
                 displacement.getX() * displacement.getX()
@@ -49,19 +33,12 @@ public final class GravityEngine {
             return new Vector2D(0.0, 0.0);
         }
 
-        double accelerationMagnitude =
-                G * source.getMass() / distanceSquared;
-
+        double accelerationMagnitude = G * source.getMass() / distanceSquared;
         Vector2D direction = displacement.normalize();
 
         return direction.multiply(accelerationMagnitude);
     }
 
-    /**
-     * Applies the gravitational interaction between two bodies.
-     *
-     * Each body receives the acceleration caused by the other.
-     */
     public static void applyGravity(
             CelestialBody first,
             CelestialBody second) {
@@ -70,13 +47,70 @@ public final class GravityEngine {
             throw new IllegalArgumentException("Bodies cannot be null.");
         }
 
-        Vector2D accelerationOnFirst =
-                calculateAcceleration(first, second);
+        first.addAcceleration(calculateAcceleration(first, second));
+        second.addAcceleration(calculateAcceleration(second, first));
+    }
 
-        Vector2D accelerationOnSecond =
-                calculateAcceleration(second, first);
+    /**
+     * Gravitational potential energy between two bodies:
+     *
+     * U = -G(m1*m2)/r
+     */
+    public static double calculatePotentialEnergy(
+            CelestialBody first,
+            CelestialBody second) {
 
-        first.addAcceleration(accelerationOnFirst);
-        second.addAcceleration(accelerationOnSecond);
+        if (first == null || second == null) {
+            throw new IllegalArgumentException("Bodies cannot be null.");
+        }
+
+        Vector2D displacement = second.getPosition().subtract(first.getPosition());
+        double distance = displacement.magnitude();
+
+        if (distance == 0.0) {
+            return 0.0;
+        }
+
+        return -G * first.getMass() * second.getMass() / distance;
+    }
+
+    /**
+     * Total gravitational potential energy of an N-body system.
+     * Each pair is counted exactly once.
+     */
+    public static double calculateTotalPotentialEnergy(List<CelestialBody> bodies) {
+        if (bodies == null) {
+            throw new IllegalArgumentException("Bodies cannot be null.");
+        }
+
+        double total = 0.0;
+
+        for (int i = 0; i < bodies.size(); i++) {
+            for (int j = i + 1; j < bodies.size(); j++) {
+                total += calculatePotentialEnergy(bodies.get(i), bodies.get(j));
+            }
+        }
+
+        return total;
+    }
+
+    public static double calculateTotalKineticEnergy(List<CelestialBody> bodies) {
+        if (bodies == null) {
+            throw new IllegalArgumentException("Bodies cannot be null.");
+        }
+
+        double total = 0.0;
+
+        for (CelestialBody body : bodies) {
+            double speed = body.getVelocity().magnitude();
+            total += 0.5 * body.getMass() * speed * speed;
+        }
+
+        return total;
+    }
+
+    public static double calculateTotalMechanicalEnergy(List<CelestialBody> bodies) {
+        return calculateTotalKineticEnergy(bodies)
+                + calculateTotalPotentialEnergy(bodies);
     }
 }
