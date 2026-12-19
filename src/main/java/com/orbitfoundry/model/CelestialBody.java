@@ -137,7 +137,6 @@ public class CelestialBody {
                 mass,
                 radius,
                 position,
-                velocity
-        );
+                velocity);
     }
 }

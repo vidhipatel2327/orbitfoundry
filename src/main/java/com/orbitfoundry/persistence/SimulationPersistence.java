@@ -51,15 +51,14 @@ public final class SimulationPersistence {
 
                 writer.println(
                         "body="
-                        + escape(body.getName()) + "|"
-                        + body.getMass() + "|"
-                        + body.getRadius() + "|"
-                        + body.getPosition().getX() + "|"
-                        + body.getPosition().getY() + "|"
-                        + body.getVelocity().getX() + "|"
-                        + body.getVelocity().getY() + "|"
-                        + colorToHex(color)
-                );
+                                + escape(body.getName()) + "|"
+                                + body.getMass() + "|"
+                                + body.getRadius() + "|"
+                                + body.getPosition().getX() + "|"
+                                + body.getPosition().getY() + "|"
+                                + body.getVelocity().getX() + "|"
+                                + body.getVelocity().getY() + "|"
+                                + colorToHex(color));
             }
         }
     }
@@ -82,8 +81,7 @@ public final class SimulationPersistence {
             boolean collisionsEnabled = true;
             boolean trailsVisible = true;
 
-            SimulationEngine.Integrator integrator =
-                    SimulationEngine.Integrator.SEMI_IMPLICIT_EULER;
+            SimulationEngine.Integrator integrator = SimulationEngine.Integrator.SEMI_IMPLICIT_EULER;
 
             List<BodyState> bodies = new ArrayList<>();
 
@@ -95,21 +93,18 @@ public final class SimulationPersistence {
 
                 } else if (line.startsWith("integrator=")) {
                     integrator = SimulationEngine.Integrator.valueOf(
-                            line.substring("integrator=".length())
-                    );
+                            line.substring("integrator=".length()));
 
                 } else if (line.startsWith("timeStep=")) {
                     timeStep = parseDouble(line.substring("timeStep=".length()));
 
                 } else if (line.startsWith("collisions=")) {
                     collisionsEnabled = Boolean.parseBoolean(
-                            line.substring("collisions=".length())
-                    );
+                            line.substring("collisions=".length()));
 
                 } else if (line.startsWith("trails=")) {
                     trailsVisible = Boolean.parseBoolean(
-                            line.substring("trails=".length())
-                    );
+                            line.substring("trails=".length()));
 
                 } else if (line.startsWith("body=")) {
                     bodies.add(parseBody(line.substring("body=".length())));
@@ -122,8 +117,7 @@ public final class SimulationPersistence {
                     timeStep,
                     collisionsEnabled,
                     trailsVisible,
-                    bodies
-            );
+                    bodies);
 
         } catch (IllegalArgumentException exception) {
             throw new IOException("OrbitFoundry project contains invalid data.", exception);
@@ -145,8 +139,7 @@ public final class SimulationPersistence {
                 parseDouble(parts[4]),
                 parseDouble(parts[5]),
                 parseDouble(parts[6]),
-                parts[7]
-        );
+                parts[7]);
     }
 
     private static double parseDouble(String value) throws IOException {
@@ -210,8 +203,7 @@ public final class SimulationPersistence {
                 "#%02X%02X%02X",
                 (int) Math.round(color.getRed() * 255.0),
                 (int) Math.round(color.getGreen() * 255.0),
-                (int) Math.round(color.getBlue() * 255.0)
-        );
+                (int) Math.round(color.getBlue() * 255.0));
     }
 
     public static final class BodyState {
@@ -251,8 +243,7 @@ public final class SimulationPersistence {
                     mass,
                     radius,
                     new Vector2D(x, y),
-                    new Vector2D(vx, vy)
-            );
+                    new Vector2D(vx, vy));
         }
 
         public String getName() {

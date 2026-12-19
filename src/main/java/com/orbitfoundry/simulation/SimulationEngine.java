@@ -92,8 +92,7 @@ public class SimulationEngine {
     public void step(double deltaTime) {
         if (!Double.isFinite(deltaTime) || deltaTime <= 0.0) {
             throw new IllegalArgumentException(
-                    "Delta time must be a finite value greater than zero."
-            );
+                    "Delta time must be a finite value greater than zero.");
         }
 
         if (integrator == Integrator.VELOCITY_VERLET) {
@@ -116,12 +115,10 @@ public class SimulationEngine {
 
         for (CelestialBody body : bodies) {
             Vector2D newVelocity = body.getVelocity().add(
-                    body.getAcceleration().multiply(deltaTime)
-            );
+                    body.getAcceleration().multiply(deltaTime));
 
             Vector2D newPosition = body.getPosition().add(
-                    newVelocity.multiply(deltaTime)
-            );
+                    newVelocity.multiply(deltaTime));
 
             body.setVelocity(newVelocity);
             body.setPosition(newPosition);

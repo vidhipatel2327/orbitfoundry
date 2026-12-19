@@ -25,8 +25,7 @@ public final class GravityEngine {
 
         Vector2D displacement = source.getPosition().subtract(target.getPosition());
 
-        double distanceSquared =
-                displacement.getX() * displacement.getX()
+        double distanceSquared = displacement.getX() * displacement.getX()
                 + displacement.getY() * displacement.getY();
 
         if (distanceSquared == 0.0) {

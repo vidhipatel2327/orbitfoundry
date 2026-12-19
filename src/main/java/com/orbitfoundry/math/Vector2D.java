@@ -36,8 +36,7 @@ public final class Vector2D {
     public Vector2D add(Vector2D other) {
         return new Vector2D(
                 x + other.x,
-                y + other.y
-        );
+                y + other.y);
     }
 
     /**
@@ -46,8 +45,7 @@ public final class Vector2D {
     public Vector2D subtract(Vector2D other) {
         return new Vector2D(
                 x - other.x,
-                y - other.y
-        );
+                y - other.y);
     }
 
     /**
@@ -56,8 +54,7 @@ public final class Vector2D {
     public Vector2D multiply(double scalar) {
         return new Vector2D(
                 x * scalar,
-                y * scalar
-        );
+                y * scalar);
     }
 
     /**
@@ -72,8 +69,7 @@ public final class Vector2D {
 
         return new Vector2D(
                 x / scalar,
-                y / scalar
-        );
+                y / scalar);
     }
 
     /**

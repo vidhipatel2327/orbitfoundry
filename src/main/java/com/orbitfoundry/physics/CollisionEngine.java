@@ -8,108 +8,88 @@ import com.orbitfoundry.model.CelestialBody;
  */
 public final class CollisionEngine {
 
-    private CollisionEngine() {
-    }
-
-    /**
-     * Returns true when the physical radii of two bodies overlap.
-     */
-    public static boolean areColliding(
-            CelestialBody first,
-            CelestialBody second) {
-
-        if (first == null || second == null) {
-            throw new IllegalArgumentException(
-                    "Bodies cannot be null."
-            );
+        private CollisionEngine() {
         }
 
-        double distance =
-                first.getPosition()
-                        .distanceTo(
-                                second.getPosition()
-                        );
+        /**
+         * Returns true when the physical radii of two bodies overlap.
+         */
+        public static boolean areColliding(
+                        CelestialBody first,
+                        CelestialBody second) {
 
-        return distance
-                <= first.getRadius()
-                + second.getRadius();
-    }
+                if (first == null || second == null) {
+                        throw new IllegalArgumentException(
+                                        "Bodies cannot be null.");
+                }
 
-    /**
-     * Merges two bodies while conserving linear momentum.
-     *
-     * Mass:
-     * m = m1 + m2
-     *
-     * Velocity:
-     * v = (m1*v1 + m2*v2) / (m1+m2)
-     *
-     * Radius is estimated by conserving spherical volume.
-     */
-    public static CelestialBody merge(
-            CelestialBody first,
-            CelestialBody second,
-            String mergedName) {
+                double distance = first.getPosition()
+                                .distanceTo(
+                                                second.getPosition());
 
-        if (first == null || second == null) {
-            throw new IllegalArgumentException(
-                    "Bodies cannot be null."
-            );
+                return distance <= first.getRadius()
+                                + second.getRadius();
         }
 
-        double totalMass =
-                first.getMass()
-                + second.getMass();
+        /**
+         * Merges two bodies while conserving linear momentum.
+         *
+         * Mass:
+         * m = m1 + m2
+         *
+         * Velocity:
+         * v = (m1*v1 + m2*v2) / (m1+m2)
+         *
+         * Radius is estimated by conserving spherical volume.
+         */
+        public static CelestialBody merge(
+                        CelestialBody first,
+                        CelestialBody second,
+                        String mergedName) {
 
-        Vector2D momentumFirst =
-                first.getVelocity()
-                        .multiply(
-                                first.getMass()
-                        );
+                if (first == null || second == null) {
+                        throw new IllegalArgumentException(
+                                        "Bodies cannot be null.");
+                }
 
-        Vector2D momentumSecond =
-                second.getVelocity()
-                        .multiply(
-                                second.getMass()
-                        );
+                double totalMass = first.getMass()
+                                + second.getMass();
 
-        Vector2D mergedVelocity =
-                momentumFirst
-                        .add(momentumSecond)
-                        .divide(totalMass);
+                Vector2D momentumFirst = first.getVelocity()
+                                .multiply(
+                                                first.getMass());
 
-        Vector2D weightedPosition =
-                first.getPosition()
-                        .multiply(
-                                first.getMass()
-                        )
-                        .add(
-                                second.getPosition()
-                                        .multiply(
-                                                second.getMass()
-                                        )
-                        )
-                        .divide(totalMass);
+                Vector2D momentumSecond = second.getVelocity()
+                                .multiply(
+                                                second.getMass());
 
-        double mergedRadius =
-                Math.cbrt(
-                        Math.pow(
-                                first.getRadius(),
-                                3
-                        )
-                        +
-                        Math.pow(
-                                second.getRadius(),
-                                3
-                        )
-                );
+                Vector2D mergedVelocity = momentumFirst
+                                .add(momentumSecond)
+                                .divide(totalMass);
 
-        return new CelestialBody(
-                mergedName,
-                totalMass,
-                mergedRadius,
-                weightedPosition,
-                mergedVelocity
-        );
-    }
+                Vector2D weightedPosition = first.getPosition()
+                                .multiply(
+                                                first.getMass())
+                                .add(
+                                                second.getPosition()
+                                                                .multiply(
+                                                                                second.getMass()))
+                                .divide(totalMass);
+
+                double mergedRadius = Math.cbrt(
+                                Math.pow(
+                                                first.getRadius(),
+                                                3)
+                                                +
+                                                Math.pow(
+                                                                second.getRadius(),
+                                                                3));
+
+                return new CelestialBody(
+                                mergedName,
+                                totalMass,
+                                mergedRadius,
+                                weightedPosition,
+                                mergedVelocity);
+        }
 }

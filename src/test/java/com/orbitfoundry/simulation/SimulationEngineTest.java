@@ -24,8 +24,7 @@ class SimulationEngineTest {
         assertEquals(0.0, engine.getElapsedTime());
         assertEquals(
                 SimulationEngine.Integrator.SEMI_IMPLICIT_EULER,
-                engine.getIntegrator()
-        );
+                engine.getIntegrator());
     }
 
     @Test
@@ -48,8 +47,7 @@ class SimulationEngineTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> engine.addBody(null)
-        );
+                () -> engine.addBody(null));
     }
 
     @Test
@@ -61,8 +59,7 @@ class SimulationEngineTest {
 
         assertThrows(
                 UnsupportedOperationException.class,
-                bodies::clear
-        );
+                bodies::clear);
     }
 
     @Test
@@ -74,8 +71,7 @@ class SimulationEngineTest {
         assertThrows(IllegalArgumentException.class, () -> engine.step(Double.NaN));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> engine.step(Double.POSITIVE_INFINITY)
-        );
+                () -> engine.step(Double.POSITIVE_INFINITY));
     }
 
     @Test
@@ -103,18 +99,15 @@ class SimulationEngineTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> engine.setElapsedTime(-1.0)
-        );
+                () -> engine.setElapsedTime(-1.0));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> engine.setElapsedTime(Double.NaN)
-        );
+                () -> engine.setElapsedTime(Double.NaN));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> engine.setElapsedTime(Double.POSITIVE_INFINITY)
-        );
+                () -> engine.setElapsedTime(Double.POSITIVE_INFINITY));
     }
 
     @Test
@@ -125,8 +118,7 @@ class SimulationEngineTest {
 
         assertEquals(
                 SimulationEngine.Integrator.VELOCITY_VERLET,
-                engine.getIntegrator()
-        );
+                engine.getIntegrator());
     }
 
     @Test
@@ -135,8 +127,7 @@ class SimulationEngineTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> engine.setIntegrator(null)
-        );
+                () -> engine.setIntegrator(null));
     }
 
     @Test
@@ -148,8 +139,7 @@ class SimulationEngineTest {
                 1.0,
                 1.0,
                 new Vector2D(0.0, 0.0),
-                new Vector2D(10.0, 5.0)
-        );
+                new Vector2D(10.0, 5.0));
 
         engine.addBody(body);
         engine.step(2.0);
@@ -170,8 +160,7 @@ class SimulationEngineTest {
                 1.0,
                 1.0,
                 new Vector2D(0.0, 0.0),
-                new Vector2D(10.0, 5.0)
-        );
+                new Vector2D(10.0, 5.0));
 
         engine.addBody(body);
         engine.step(2.0);
@@ -191,16 +180,14 @@ class SimulationEngineTest {
                 1.0e20,
                 1.0,
                 new Vector2D(-1000.0, 0.0),
-                new Vector2D(0.0, 0.0)
-        );
+                new Vector2D(0.0, 0.0));
 
         CelestialBody right = new CelestialBody(
                 "Right",
                 1.0e20,
                 1.0,
                 new Vector2D(1000.0, 0.0),
-                new Vector2D(0.0, 0.0)
-        );
+                new Vector2D(0.0, 0.0));
 
         engine.addBody(left);
         engine.addBody(right);
@@ -220,16 +207,14 @@ class SimulationEngineTest {
                 1.0e20,
                 1.0,
                 new Vector2D(-1000.0, 0.0),
-                new Vector2D(0.0, 0.0)
-        );
+                new Vector2D(0.0, 0.0));
 
         CelestialBody right = new CelestialBody(
                 "Right",
                 1.0e20,
                 1.0,
                 new Vector2D(1000.0, 0.0),
-                new Vector2D(0.0, 0.0)
-        );
+                new Vector2D(0.0, 0.0));
 
         engine.addBody(left);
         engine.addBody(right);
@@ -300,8 +285,7 @@ class SimulationEngineTest {
                 SUN_MASS,
                 SUN_RADIUS,
                 new Vector2D(0.0, 0.0),
-                new Vector2D(0.0, 0.0)
-        );
+                new Vector2D(0.0, 0.0));
     }
 
     private CelestialBody createEarth() {
@@ -310,7 +294,6 @@ class SimulationEngineTest {
                 EARTH_MASS,
                 EARTH_RADIUS,
                 new Vector2D(AU, 0.0),
-                new Vector2D(0.0, 29_780.0)
-        );
+                new Vector2D(0.0, 29_780.0));
     }
 }

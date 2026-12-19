@@ -46,8 +46,7 @@ class TrajectoryTest {
         trajectory.addPoint(new Vector2D(3.0, 0.0));
         trajectory.addPoint(new Vector2D(4.0, 0.0));
 
-        Vector2D firstRemaining =
-                trajectory.getPoints().iterator().next();
+        Vector2D firstRemaining = trajectory.getPoints().iterator().next();
 
         assertEquals(2.0, firstRemaining.getX(), 1e-9);
     }
@@ -68,13 +67,11 @@ class TrajectoryTest {
     void invalidCapacityIsRejected() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new Trajectory(1)
-        );
+                () -> new Trajectory(1));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new Trajectory(0)
-        );
+                () -> new Trajectory(0));
     }
 
     @Test
@@ -83,7 +80,6 @@ class TrajectoryTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> trajectory.addPoint(null)
-        );
+                () -> trajectory.addPoint(null));
     }
 }

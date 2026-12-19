@@ -15,14 +15,12 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 10.0, 5.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody second = body(
                 "B", 10.0, 5.0,
                 9.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         assertTrue(CollisionEngine.areColliding(first, second));
     }
@@ -32,14 +30,12 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 10.0, 5.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody second = body(
                 "B", 10.0, 5.0,
                 10.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         assertTrue(CollisionEngine.areColliding(first, second));
     }
@@ -49,14 +45,12 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 10.0, 5.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody second = body(
                 "B", 10.0, 5.0,
                 10.01, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         assertFalse(CollisionEngine.areColliding(first, second));
     }
@@ -66,18 +60,15 @@ class CollisionEngineTest {
         CelestialBody body = body(
                 "A", 10.0, 1.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> CollisionEngine.areColliding(null, body)
-        );
+                () -> CollisionEngine.areColliding(null, body));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> CollisionEngine.areColliding(body, null)
-        );
+                () -> CollisionEngine.areColliding(body, null));
     }
 
     @Test
@@ -85,20 +76,17 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 4.0, 2.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody second = body(
                 "B", 6.0, 2.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody merged = CollisionEngine.merge(
                 first,
                 second,
-                "Merged"
-        );
+                "Merged");
 
         assertEquals(10.0, merged.getMass(), EPSILON);
         assertEquals("Merged", merged.getName());
@@ -109,34 +97,27 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 2.0, 1.0,
                 0.0, 0.0,
-                10.0, 4.0
-        );
+                10.0, 4.0);
 
         CelestialBody second = body(
                 "B", 3.0, 1.0,
                 0.0, 0.0,
-                -2.0, 8.0
-        );
+                -2.0, 8.0);
 
-        double momentumXBefore =
-                first.getMass() * first.getVelocity().getX()
-                        + second.getMass() * second.getVelocity().getX();
+        double momentumXBefore = first.getMass() * first.getVelocity().getX()
+                + second.getMass() * second.getVelocity().getX();
 
-        double momentumYBefore =
-                first.getMass() * first.getVelocity().getY()
-                        + second.getMass() * second.getVelocity().getY();
+        double momentumYBefore = first.getMass() * first.getVelocity().getY()
+                + second.getMass() * second.getVelocity().getY();
 
         CelestialBody merged = CollisionEngine.merge(
                 first,
                 second,
-                "Merged"
-        );
+                "Merged");
 
-        double momentumXAfter =
-                merged.getMass() * merged.getVelocity().getX();
+        double momentumXAfter = merged.getMass() * merged.getVelocity().getX();
 
-        double momentumYAfter =
-                merged.getMass() * merged.getVelocity().getY();
+        double momentumYAfter = merged.getMass() * merged.getVelocity().getY();
 
         assertEquals(momentumXBefore, momentumXAfter, EPSILON);
         assertEquals(momentumYBefore, momentumYAfter, EPSILON);
@@ -147,20 +128,17 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 1.0, 1.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody second = body(
                 "B", 3.0, 1.0,
                 8.0, 4.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody merged = CollisionEngine.merge(
                 first,
                 second,
-                "Merged"
-        );
+                "Merged");
 
         assertEquals(6.0, merged.getPosition().getX(), EPSILON);
         assertEquals(3.0, merged.getPosition().getY(), EPSILON);
@@ -171,31 +149,26 @@ class CollisionEngineTest {
         CelestialBody first = body(
                 "A", 1.0, 2.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody second = body(
                 "B", 1.0, 3.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         CelestialBody merged = CollisionEngine.merge(
                 first,
                 second,
-                "Merged"
-        );
+                "Merged");
 
         double expectedRadius = Math.cbrt(
                 Math.pow(2.0, 3)
-                        + Math.pow(3.0, 3)
-        );
+                        + Math.pow(3.0, 3));
 
         assertEquals(
                 expectedRadius,
                 merged.getRadius(),
-                EPSILON
-        );
+                EPSILON);
     }
 
     @Test
@@ -203,18 +176,15 @@ class CollisionEngineTest {
         CelestialBody body = body(
                 "A", 1.0, 1.0,
                 0.0, 0.0,
-                0.0, 0.0
-        );
+                0.0, 0.0);
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> CollisionEngine.merge(null, body, "Merged")
-        );
+                () -> CollisionEngine.merge(null, body, "Merged"));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> CollisionEngine.merge(body, null, "Merged")
-        );
+                () -> CollisionEngine.merge(body, null, "Merged"));
     }
 
     private CelestialBody body(
@@ -231,7 +201,6 @@ class CollisionEngineTest {
                 mass,
                 radius,
                 new Vector2D(x, y),
-                new Vector2D(vx, vy)
-        );
+                new Vector2D(vx, vy));
     }
 }

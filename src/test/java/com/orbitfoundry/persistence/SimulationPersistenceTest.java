@@ -28,8 +28,7 @@ class SimulationPersistenceTest {
         SimulationEngine simulation = new SimulationEngine();
 
         simulation.setIntegrator(
-                SimulationEngine.Integrator.VELOCITY_VERLET
-        );
+                SimulationEngine.Integrator.VELOCITY_VERLET);
 
         simulation.setElapsedTime(123456.0);
 
@@ -38,8 +37,7 @@ class SimulationPersistenceTest {
                 5.972e24,
                 6.371e6,
                 new Vector2D(1.496e11, 200.0),
-                new Vector2D(-10.0, 29_780.0)
-        );
+                new Vector2D(-10.0, 29_780.0));
 
         simulation.addBody(earth);
 
@@ -56,18 +54,15 @@ class SimulationPersistenceTest {
                 colors,
                 1800.0,
                 false,
-                true
-        );
+                true);
 
-        SimulationPersistence.LoadedSimulation loaded =
-                SimulationPersistence.load(file);
+        SimulationPersistence.LoadedSimulation loaded = SimulationPersistence.load(file);
 
         assertEquals(123456.0, loaded.getElapsedTime(), 1e-9);
 
         assertEquals(
                 SimulationEngine.Integrator.VELOCITY_VERLET,
-                loaded.getIntegrator()
-        );
+                loaded.getIntegrator());
 
         assertEquals(1800.0, loaded.getTimeStep(), 1e-9);
         assertFalse(loaded.isCollisionsEnabled());
@@ -84,8 +79,7 @@ class SimulationPersistenceTest {
                 8.25e24,
                 7.5e6,
                 new Vector2D(100.5, -250.25),
-                new Vector2D(-15.75, 30.125)
-        );
+                new Vector2D(-15.75, 30.125));
 
         simulation.addBody(body);
 
@@ -102,14 +96,12 @@ class SimulationPersistenceTest {
                 colors,
                 3600.0,
                 true,
-                true
-        );
+                true);
 
-        SimulationPersistence.BodyState state =
-                SimulationPersistence
-                        .load(file)
-                        .getBodies()
-                        .get(0);
+        SimulationPersistence.BodyState state = SimulationPersistence
+                .load(file)
+                .getBodies()
+                .get(0);
 
         CelestialBody restored = state.createBody();
 
@@ -120,26 +112,22 @@ class SimulationPersistenceTest {
         assertEquals(
                 100.5,
                 restored.getPosition().getX(),
-                1e-9
-        );
+                1e-9);
 
         assertEquals(
                 -250.25,
                 restored.getPosition().getY(),
-                1e-9
-        );
+                1e-9);
 
         assertEquals(
                 -15.75,
                 restored.getVelocity().getX(),
-                1e-9
-        );
+                1e-9);
 
         assertEquals(
                 30.125,
                 restored.getVelocity().getY(),
-                1e-9
-        );
+                1e-9);
 
         assertEquals("#EC4899", state.getColor());
     }
@@ -153,16 +141,14 @@ class SimulationPersistenceTest {
                 1.0e20,
                 1000.0,
                 new Vector2D(-100.0, 0.0),
-                new Vector2D(0.0, -5.0)
-        );
+                new Vector2D(0.0, -5.0));
 
         CelestialBody second = new CelestialBody(
                 "Second",
                 2.0e20,
                 2000.0,
                 new Vector2D(100.0, 0.0),
-                new Vector2D(0.0, 5.0)
-        );
+                new Vector2D(0.0, 5.0));
 
         simulation.addBody(first);
         simulation.addBody(second);
@@ -181,11 +167,9 @@ class SimulationPersistenceTest {
                 colors,
                 60.0,
                 true,
-                false
-        );
+                false);
 
-        SimulationPersistence.LoadedSimulation loaded =
-                SimulationPersistence.load(file);
+        SimulationPersistence.LoadedSimulation loaded = SimulationPersistence.load(file);
 
         assertEquals(2, loaded.getBodies().size());
         assertEquals("First", loaded.getBodies().get(0).getName());
@@ -202,8 +186,7 @@ class SimulationPersistenceTest {
                 1.0,
                 1.0,
                 new Vector2D(0.0, 0.0),
-                new Vector2D(0.0, 0.0)
-        );
+                new Vector2D(0.0, 0.0));
 
         simulation.addBody(body);
 
@@ -220,19 +203,16 @@ class SimulationPersistenceTest {
                 colors,
                 1.0,
                 true,
-                true
-        );
+                true);
 
-        SimulationPersistence.BodyState state =
-                SimulationPersistence
-                        .load(file)
-                        .getBodies()
-                        .get(0);
+        SimulationPersistence.BodyState state = SimulationPersistence
+                .load(file)
+                .getBodies()
+                .get(0);
 
         assertEquals(
                 "Alpha|Beta\\Test",
-                state.getName()
-        );
+                state.getName());
     }
 
     @Test
@@ -241,18 +221,15 @@ class SimulationPersistenceTest {
 
         Files.writeString(
                 file,
-                "NOT_AN_ORBITFOUNDRY_FILE\n"
-        );
+                "NOT_AN_ORBITFOUNDRY_FILE\n");
 
         IOException exception = assertThrows(
                 IOException.class,
-                () -> SimulationPersistence.load(file.toFile())
-        );
+                () -> SimulationPersistence.load(file.toFile()));
 
         assertTrue(
                 exception.getMessage()
-                        .contains("valid OrbitFoundry")
-        );
+                        .contains("valid OrbitFoundry"));
     }
 
     @Test
@@ -262,13 +239,11 @@ class SimulationPersistenceTest {
         Files.writeString(
                 file,
                 "ORBITFOUNDRY_PROJECT_V1\n"
-                        + "elapsedTime=not-a-number\n"
-        );
+                        + "elapsedTime=not-a-number\n");
 
         assertThrows(
                 IOException.class,
-                () -> SimulationPersistence.load(file.toFile())
-        );
+                () -> SimulationPersistence.load(file.toFile()));
     }
 
     @Test
@@ -278,13 +253,11 @@ class SimulationPersistenceTest {
         Files.writeString(
                 file,
                 "ORBITFOUNDRY_PROJECT_V1\n"
-                        + "integrator=NOT_REAL\n"
-        );
+                        + "integrator=NOT_REAL\n");
 
         assertThrows(
                 IOException.class,
-                () -> SimulationPersistence.load(file.toFile())
-        );
+                () -> SimulationPersistence.load(file.toFile()));
     }
 
     @Test
@@ -294,13 +267,11 @@ class SimulationPersistenceTest {
         Files.writeString(
                 file,
                 "ORBITFOUNDRY_PROJECT_V1\n"
-                        + "body=Earth|5.972e24|broken\n"
-        );
+                        + "body=Earth|5.972e24|broken\n");
 
         assertThrows(
                 IOException.class,
-                () -> SimulationPersistence.load(file.toFile())
-        );
+                () -> SimulationPersistence.load(file.toFile()));
     }
 
     @Test
@@ -320,9 +291,7 @@ class SimulationPersistenceTest {
                         colors,
                         3600.0,
                         true,
-                        true
-                )
-        );
+                        true));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -332,9 +301,7 @@ class SimulationPersistenceTest {
                         colors,
                         3600.0,
                         true,
-                        true
-                )
-        );
+                        true));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -344,16 +311,13 @@ class SimulationPersistenceTest {
                         null,
                         3600.0,
                         true,
-                        true
-                )
-        );
+                        true));
     }
 
     @Test
     void nullLoadFileIsRejected() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> SimulationPersistence.load(null)
-        );
+                () -> SimulationPersistence.load(null));
     }
 }

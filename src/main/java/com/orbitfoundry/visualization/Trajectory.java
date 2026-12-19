@@ -21,8 +21,7 @@ public class Trajectory {
 
         if (maximumPoints < 2) {
             throw new IllegalArgumentException(
-                    "A trajectory must store at least two points."
-            );
+                    "A trajectory must store at least two points.");
         }
 
         this.maximumPoints = maximumPoints;
@@ -39,8 +38,7 @@ public class Trajectory {
 
         if (position == null) {
             throw new IllegalArgumentException(
-                    "Trajectory position cannot be null."
-            );
+                    "Trajectory position cannot be null.");
         }
 
         if (points.size() == maximumPoints) {

@@ -56,8 +56,7 @@ class Vector2DTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> vector.divide(0.0)
-        );
+                () -> vector.divide(0.0));
     }
 
     @Test
