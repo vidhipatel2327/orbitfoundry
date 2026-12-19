@@ -42,7 +42,7 @@ public class OrbitFoundryApp extends Application {
 
         private static final long TELEMETRY_INTERVAL_NS = 150_000_000L;
         private static final int TRAJECTORY_CAPACITY = 2500;
-        private static final int STAR_COUNT = 150;
+        private static final int STAR_COUNT = 320;
 
         private static final String[] CUSTOM_COLORS = {
                         "#A78BFA", "#22C55E", "#EC4899", "#EF4444",
@@ -530,32 +530,41 @@ public class OrbitFoundryApp extends Application {
                                         new BackgroundStar(
                                                         random.nextDouble(),
                                                         random.nextDouble(),
-                                                        0.35 + random.nextDouble() * 0.8,
-                                                        0.10 + random.nextDouble() * 0.30));
+                                                        0.45 + random.nextDouble() * 1.15,
+                                                        0.14 + random.nextDouble() * 0.36));
                 }
         }
 
-        private void drawStarfield(
-                        GraphicsContext graphics,
-                        double width,
-                        double height) {
+        private void drawStarfield(GraphicsContext graphics, double width, double height) {
+    for (int i = 0; i < backgroundStars.size(); i++) {
+        BackgroundStar star = backgroundStars.get(i);
 
-                for (BackgroundStar star : backgroundStars) {
-                        graphics.setFill(
-                                        Color.color(
-                                                        0.70,
-                                                        0.78,
-                                                        0.90,
-                                                        star.opacity));
+        double brightness = star.opacity;
 
-                        graphics.fillOval(
-                                        star.x * width,
-                                        star.y * height,
-                                        star.size,
-                                        star.size);
-                }
+        // A few brighter stars add depth without making
+        // the background distracting.
+        if (i % 19 == 0) {
+            graphics.setFill(Color.color(0.80, 0.88, 1.0, Math.min(0.70, brightness + 0.28)));
+
+            double glowSize = star.size * 2.8;
+            graphics.fillOval(
+                    star.x * width - glowSize / 2.0,
+                    star.y * height - glowSize / 2.0,
+                    glowSize,
+                    glowSize
+            );
         }
 
+        graphics.setFill(Color.color(0.82, 0.87, 0.95, Math.min(0.60, brightness + 0.12)));
+
+        graphics.fillOval(
+                star.x * width,
+                star.y * height,
+                star.size,
+                star.size
+        );
+    }
+}
         private void loadScenarioAndFit(String scenario) {
                 loadScenario(scenario);
                 Platform.runLater(this::fitSystem);
